@@ -112,6 +112,16 @@ The controller uses the D-pad or left stick, north or south to jump, Down to int
 
 Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. The demo leaves your checkpoint alone.
 
+### If macOS blocks Disabuse on first launch
+
+Only follow these steps if you downloaded Disabuse directly from [GitHub Releases](https://github.com/deanthecoder/Disabuse/releases/latest) and trust the download.
+
+1. Open the DMG, drag Disabuse into **Applications**, then try opening it from there.
+2. If macOS says it can't verify the developer or check Disabuse for malicious software, dismiss the alert.
+3. Go to **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** for Disabuse. Confirm the prompt and authenticate if asked.
+
+If macOS says Disabuse **is damaged** or **will damage your computer**, don't override the warning. See [Apple's guide to opening apps safely](https://support.apple.com/en-gb/102445).
+
 ## What's next?
 
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
