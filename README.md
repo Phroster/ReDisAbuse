@@ -14,6 +14,8 @@ I may have got a bit carried away with the explosions.
 
 ![The lights turn red and the floor explodes beneath the player and a pack of ants](img/floor.webp)
 
+[Watch the full Level 1 playthrough on YouTube](https://youtu.be/uTkGE_YHzrs) · All five secrets · 1080p60
+
 ## A bit of history
 
 There are a few games from my childhood that have really stuck with me.
