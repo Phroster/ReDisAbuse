@@ -108,7 +108,7 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 The controller uses the D-pad or left stick, north or south to jump, Down to interact, west to shoot, left shoulder to cycle weapons and Start to pause. Hold the east button for super speed once you've picked it up.
 
-Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with the health and ammo you had when you saved. The demo leaves your checkpoint alone.
+Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. The demo leaves your checkpoint alone.
 
 ## What's next?
 

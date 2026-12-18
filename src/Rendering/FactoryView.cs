@@ -12,7 +12,6 @@ internal sealed class FactoryView
     private readonly Bloom m_bloom = new();
     private readonly SmokeLayer m_smoke = new(Width, Height);
     private const int Dark = 0x070d17, Orange = 0xff923e, Cyan = 0x56f5ef, White = 0xfff4db;
-    private const string RestartPrompt = "R TO RESTART";
     public Hud Hud { get; } = new();
 
     public void StirSteam(SteamWake wake)
@@ -114,7 +113,7 @@ internal sealed class FactoryView
             f.Text(left, top + 2, text, 2, Dark, opacity);
             f.Text(left, top, text, 2, text == "SAVED" ? Cyan : Orange, opacity);
         }
-        if (game.Paused) StatusMessage(game);
+        if (game.Paused) DrawPause();
         if (!game.PlayerVisible) return f.Pixels;
         var aim = pose.Crosshair;
         for (int k = -1; k <= 1; k += 2)
@@ -214,14 +213,12 @@ internal sealed class FactoryView
         frame.Text(x, 155, message, 2, White, prompt);
     }
 
-    private void StatusMessage(Factory game)
+    private void DrawPause()
     {
         var f = m_frame;
         const string label = "PAUSED";
-        int y = game.AutoPlaying ? 220 : 207;
-        f.Rect(Width / 2 - 175, y - 20, 350, game.AutoPlaying ? 60 : 90, Dark);
+        const int y = 220;
+        f.Rect(Width / 2 - 175, y - 20, 350, 60, Dark);
         f.Text(Width / 2 - 10 * label.Length, y, label, 4, Orange);
-        if (!game.AutoPlaying)
-            f.Text((Width - RestartPrompt.Length * 10) / 2, 249, RestartPrompt, 2, White);
     }
 }

@@ -165,7 +165,7 @@ internal sealed class BreakableTerrain
             {
                 if (!ant.Active) continue;
                 int damage = BlastDamage(piece, ant.X, ant.Y, ant.Pose(game.Tick).Height);
-                if (damage > 0) ant.Damage(game, damage);
+                if (damage > 0) ant.Damage(game, damage, piece.CentreX);
             }
         }
         foreach (var fire in m_fires) fire.Update();

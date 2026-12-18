@@ -31,20 +31,28 @@ internal sealed class DeathPart
         m_velocity = velocity;
     }
 
-    private DeathPart(SpriteFragment fragment, DeathPart parent, float speed, int age, int index)
+    public DeathPart(SpriteFragment fragment, Vector2 position, Vector2 velocity, int age, int spin)
     {
         m_normal = fragment.Frames;
         m_effect = fragment.Effect;
         m_splitAge = age;
         m_radius = m_normal[0].Height / 2;
-        m_position = parent.m_position + new Vector2(fragment.OffsetX, fragment.OffsetY);
+        m_position = position;
+        m_velocity = velocity;
+        m_spin = spin;
+    }
+
+    private static DeathPart Scatter(SpriteFragment fragment, DeathPart parent, float speed, int age, int index)
+    {
+        var position = parent.m_position + new Vector2(fragment.OffsetX, fragment.OffsetY);
         int seed = parent.X * 397 + age * 31 + 3 * index;
         float Noise(int offset) => (float)ParticleNoise.RandomUnit(seed + offset);
         int side = fragment.OffsetX == 0 ? (index % 2 == 0 ? -1 : 1) : Math.Sign(fragment.OffsetX);
         // Retain the parent's tangential motion and redirect some of the impact outwards.
         float spread = side * speed * (0.15f + 0.27f * Noise(0));
-        m_velocity = parent.m_velocity + new Vector2(spread, speed * (0.09f - 0.25f * Noise(1)));
-        m_spin = side * (3 + (int)(4 * Noise(2)));
+        var velocity = parent.m_velocity + new Vector2(spread, speed * (0.09f - 0.25f * Noise(1)));
+        int spin = side * (3 + (int)(4 * Noise(2)));
+        return new DeathPart(fragment, position, velocity, age, spin);
     }
 
     public void Split(List<DeathPart> parts, int index, float speed, int age)
@@ -56,9 +64,9 @@ internal sealed class DeathPart
 
         // Keep the piece nearest the impact at the parent's index for smoke and pooling.
         pieces.Sort((a, b) => Math.Abs(a.OffsetX).CompareTo(Math.Abs(b.OffsetX)));
-        parts[index] = new DeathPart(pieces[0], this, speed, age, 0);
+        parts[index] = Scatter(pieces[0], this, speed, age, 0);
         for (int i = 1; i < pieces.Count; i++)
-            parts.Add(new DeathPart(pieces[i], this, speed, age, i));
+            parts.Add(Scatter(pieces[i], this, speed, age, i));
     }
 
     // Return the impact speed once per bounce for the contact sound.
@@ -125,10 +133,11 @@ internal sealed class DeathPart
         return 0;
     }
 
-    public void AddFigure(LevelLighting lighting, DeathKind kind, int age)
+    public void AddFigure(LevelLighting lighting, DeathKind kind, int age, int opacity = 255)
     {
         void Draw(Sprite sprite, int alpha)
         {
+            alpha = alpha * opacity / 255;
             if (alpha <= 0) return;
             int bottom = Resting ? Y : Y - m_radius + sprite.Height / 2;
             // A long sliver can turn end-on during a low bounce.

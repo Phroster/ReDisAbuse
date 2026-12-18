@@ -166,10 +166,10 @@ internal sealed class SpecialShot
             if (damage == 0) continue;
             if (m_kind == PickupKind.Firebombs)
             {
-                ant.Ignite(game.Tick, damage, Math.Sign(ant.X - X));
+                ant.Ignite(game.Tick, damage, X);
                 continue;
             }
-            ant.Damage(game, damage, Math.Sign(ant.X - X));
+            ant.Damage(game, damage, X, Math.Sign(ant.X - X));
             game.Sparks.Add(new SparkBurst(ant.X, ant.CentreY, game.Tick, organic: true));
         }
     }

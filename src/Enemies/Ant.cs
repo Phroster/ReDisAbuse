@@ -48,7 +48,7 @@ internal sealed class Ant
     private int m_hits, m_knockback;
     private const int BurnTicks = 42, BurnInterval = 7;
     private MovingFire m_fire;
-    private int m_burnLeft, m_burnDamage;
+    private int m_burnLeft, m_burnDamage, m_burnOffset;
     private float m_rise, m_fraction;
     private bool m_dodge;
 
@@ -178,7 +178,7 @@ internal sealed class Ant
         return ant;
     }
 
-    public void Damage(Factory game, int amount, float directionX = 0)
+    public void Damage(Factory game, int amount, int impactX, float directionX = 0)
     {
         int tick = game.Tick;
         game.WallBlood.Spray(X, CentreY, tick, directionX, amount >= Health);
@@ -193,19 +193,21 @@ internal sealed class Ant
         }
         else if (m_action is Action.Crawling or Action.CeilingFire)
             Begin(Action.Falling);
-        LoseHealth(tick, amount);
+        LoseHealth(tick, amount, impactX - X);
     }
 
-    private void LoseHealth(int tick, int amount)
+    private void LoseHealth(int tick, int amount, int impactOffset)
     {
         Health = Math.Max(0, Health - amount);
         if (Health > 0) return;
-        Remains = new AntRemains(this, tick, Facing < 0, charred: Burning);
+        Remains = new AntRemains(this, tick, Facing < 0, Burning, impactOffset);
         m_fire = null;
     }
 
-    public void Ignite(int tick, int damage, int direction)
+    public void Ignite(int tick, int damage, int impactX)
     {
+        m_burnOffset = impactX - X;
+        int direction = -Math.Sign(m_burnOffset);
         // Spread even a lethal hit over the full burn. Consecutive skips can
         // strengthen a glancing hit without restarting the timer.
         damage = Math.Min(Health, damage);
@@ -231,7 +233,7 @@ internal sealed class Ant
         if (--m_burnLeft % BurnInterval != 0) return;
         int damage = m_burnDamage / (1 + m_burnLeft / BurnInterval);
         m_burnDamage -= damage;
-        LoseHealth(game.Tick, damage);
+        LoseHealth(game.Tick, damage, m_burnOffset);
         if (m_burnLeft == 0) m_fire = null;
     }
 

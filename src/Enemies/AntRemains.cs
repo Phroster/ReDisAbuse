@@ -1,3 +1,4 @@
+using System.Numerics;
 using DTC.Core.Gaming;
 using static Disabuse.FactoryArt;
 
@@ -15,11 +16,16 @@ internal sealed class AntRemains
     private int m_nextWisp = 18;
     private float m_fraction;
     private readonly bool m_flip, m_charred;
+    // The fifth collapse frame is the first fully sprawled pose.
+    private const int SplitFrame = 4, FrameTicks = 4, CoreHalfWidth = 26;
+    private readonly int m_impactOffset;
+    private DeathPart[] m_parts;
     private BloodPool m_pool;
 
-    public AntRemains(Ant ant, int tick, bool flip, bool charred)
+    public AntRemains(Ant ant, int tick, bool flip, bool charred, int impactOffset)
     {
         m_ant = ant;
+        m_impactOffset = impactOffset;
         m_flip = flip;
         m_charred = charred;
         m_y = ant.Y;
@@ -37,6 +43,11 @@ internal sealed class AntRemains
 
     public void Update(Factory game)
     {
+        int age = game.Tick - m_landedTick;
+        if (m_landedTick >= 0 && age >= HoldTicks + FadeTicks) return;
+        if (m_parts != null)
+            foreach (var part in m_parts) part.Move(game.Devices, age);
+
         // The plate can give way even after the ant has finished collapsing.
         m_fraction += Gravity * (m_fallTicks++ + 0.5f);
         while (!Map.Solid(m_ant.X, m_y) && !game.Devices.Terrain.Contains(m_ant.X, m_y))
@@ -50,7 +61,34 @@ internal sealed class AntRemains
         // Boot contacts need the same pool even when no frame is rendered.
         if (!m_ant.Recoiling && Map.Solid(m_ant.X, m_y))
             m_pool ??= new BloodPool(m_ant.X, m_y);
-        if (m_charred) Smoulder(game, game.Tick - m_landedTick);
+        age = game.Tick - m_landedTick;
+        if (m_parts == null && age >= SplitFrame * FrameTicks) Scatter(age);
+        if (m_charred) Smoulder(game, age);
+    }
+
+    private Sprite Frame(int index) =>
+        m_charred ? Charred[index] : m_ant.Blue ? Collapse[index].Alternate : Collapse[index];
+
+    private void Scatter(int age)
+    {
+        var sprite = Frame(SplitFrame);
+        DeathPart Launch(int start, int end)
+        {
+            var fragment = SpriteFragment.CutEdge(sprite, m_flip, start, end);
+            int dx = fragment.OffsetX + sprite.Width / 2 - sprite.Anchor;
+            if (m_flip) dx = -dx;
+            int seed = m_ant.X * 397 + m_landedTick + dx;
+            float Noise(int i) => (float)ParticleNoise.RandomUnit(seed + i);
+            // Keep the hit relative to the ant through knockback and falls.
+            float away = Math.Clamp((dx - m_impactOffset) / 40f, -1.6f, 1.6f);
+            var velocity = new Vector2(away * (1.6f + Noise(0)), -2.6f - 1.5f * Noise(1));
+            var position = new Vector2(m_ant.X + dx, m_y + fragment.OffsetY);
+            int spin = (away == 0 ? Math.Sign(dx) : Math.Sign(away)) * (3 + (int)(4 * Noise(2)));
+            return new DeathPart(fragment, position, velocity, age, spin);
+        }
+
+        m_parts = [Launch(0, sprite.Anchor - CoreHalfWidth),
+            Launch(sprite.Anchor + CoreHalfWidth, sprite.Width)];
     }
 
     private void Smoulder(Factory game, int age)
@@ -78,14 +116,25 @@ internal sealed class AntRemains
         int age = m_landedTick < 0 ? -1 : tick - m_landedTick;
         if (age >= HoldTicks + FadeTicks) return;
 
+        int alpha = Math.Min(255, (HoldTicks + FadeTicks - age) * 255 / FadeTicks);
+        if (m_parts != null)
+            foreach (var part in m_parts)
+                if (part.X - cameraX >= -32 && part.X - cameraX <= Factory.Width + 32 &&
+                    part.Y - cameraY is >= -32 and <= Factory.Height + 32)
+                    part.AddFigure(lighting, DeathKind.Normal, age, alpha);
+
         if (m_ant.X - cameraX < -64 || m_ant.X - cameraX > Factory.Width + 64 ||
             m_y - cameraY is < -16 or > Factory.Height + 64) return;
-        int index = Math.Clamp(age / 4, 0, Collapse.Length - 1);
-        var sprite = m_charred ? Charred[index] : Collapse[index];
-        if (!m_charred && m_ant.Blue) sprite = sprite.Alternate;
+        int index = Math.Clamp(age / FrameTicks, 0, Collapse.Length - 1);
+        var sprite = Frame(index);
         int inset = age < 0 ? 0 : Factory.BootInset;
-        int alpha = Math.Min(255, (HoldTicks + FadeTicks - age) * 255 / FadeTicks);
-        var figure = lighting.AddFigure(m_ant.X, m_y, sprite.Height / 2, age >= 0 && m_fallTicks == 0, inset, alpha);
-        sprite.DrawFigure(figure, ActorLighting.Centre, ActorLighting.Feet - sprite.Height, m_flip);
+        var figure = lighting.AddFigure(m_ant.X, m_y, sprite.Height / 2, age >= 0 && m_fallTicks == 0, inset, alpha,
+            m_parts == null ? 48 : CoreHalfWidth + 3);
+        int top = ActorLighting.Feet - sprite.Height;
+        if (m_parts == null)
+            sprite.DrawFigure(figure, ActorLighting.Centre, top, m_flip);
+        else
+            sprite.Draw(figure, ActorLighting.Centre - CoreHalfWidth, top, m_flip,
+                sprite.Anchor - CoreHalfWidth, CoreHalfWidth * 2);
     }
 }

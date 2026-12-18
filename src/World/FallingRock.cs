@@ -97,7 +97,7 @@ internal sealed class FallingRock(MapObject source)
             (x - u) * (x - u) + (y - v) * (y - v) < radius * radius;
         if (Close(game.X, Math.Clamp(y, game.Y - 48, game.Y))) game.HurtPlayer();
         foreach (var ant in game.Ants)
-            if (ant.Active && Close(ant.X, ant.CentreY)) ant.Damage(game, damage);
+            if (ant.Active && Close(ant.X, ant.CentreY)) ant.Damage(game, damage, x);
     }
 
     public void AddFigure(LevelLighting lighting)

@@ -84,7 +84,8 @@ internal sealed class Sprite
         int opacity = 255)
     {
         int start = Math.Max(0, -x);
-        int end = Math.Min(Math.Min(Width - sourceX, length), target.Width - x);
+        int cropWidth = Math.Min(Width - sourceX, length);
+        int end = Math.Min(cropWidth, target.Width - x);
         if (end <= start) return;
         int bottom = Math.Min(Height, target.Height - y);
         for (int row = Math.Max(0, -y); row < bottom; row++)
@@ -93,7 +94,7 @@ internal sealed class Sprite
             int source = row * Width + sourceX;
             for (int col = start; col < end; col++)
             {
-                int pixel = m_pixels[source + (flip ? Width - 1 - col : col)];
+                int pixel = m_pixels[source + (flip ? cropWidth - 1 - col : col)];
                 if (pixel == 0) continue;
                 ref int destination = ref target.Pixels[dest + col];
                 destination = opacity == 255 ? pixel : PixelSurface.Blend(destination, pixel, opacity);
@@ -102,5 +103,5 @@ internal sealed class Sprite
     }
 
     public void DrawFigure(PixelSurface target, int x, int top, bool flip, int trim = 0) =>
-        Draw(target, x - (flip ? Width - Anchor : Anchor - trim), top, flip, flip ? 0 : trim, Width - trim);
+        Draw(target, x - (flip ? Width - Anchor : Anchor - trim), top, flip, trim, Width - trim);
 }

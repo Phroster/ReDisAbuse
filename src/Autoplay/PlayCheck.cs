@@ -11,6 +11,7 @@ internal static class PlayCheck
 {
     public static void Run(string path, bool autoPlay, Cheats cheats)
     {
+        CheckMirroredCrop();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
@@ -107,6 +108,16 @@ internal static class PlayCheck
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    // Detached ant limbs leave a cropped, sometimes off-centre body.
+    private static void CheckMirroredCrop()
+    {
+        var sprite = new Sprite(5, 2, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        var target = new PixelSurface(2, 2);
+        sprite.Draw(target, 0, 0, flip: true, sourceX: 1, length: 2);
+        if (!target.Pixels.SequenceEqual(new[] { 3, 2, 8, 7 }))
+            throw new InvalidOperationException("Mirrored sprite crop sampled the wrong pixels.");
     }
 
     private static void CheckRoute(Factory game, Action<Key> tap, Action advance, int initialAmmo)

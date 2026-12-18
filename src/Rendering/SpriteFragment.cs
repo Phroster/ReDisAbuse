@@ -14,7 +14,7 @@ internal sealed class SpriteFragment
     public Sprite[] Frames { get; }
     public Sprite[] Effect { get; }
 
-    private SpriteFragment(Sprite source, Sprite effect, (int X, int Y)[] cells)
+    private SpriteFragment(Sprite source, Sprite effect, (int X, int Y)[] cells, bool flip = false)
     {
         int left = cells.Min(p => p.X), top = cells.Min(p => p.Y);
         int width = cells.Max(p => p.X) - left + 2, height = cells.Max(p => p.Y) - top + 2;
@@ -28,7 +28,7 @@ internal sealed class SpriteFragment
             {
                 int colour = image.Pixel(x * image.Width / source.Width, y * image.Height / source.Height);
                 if (colour == 0) colour = source.Pixel(x, y);
-                int i = (y - top) * width + x - left;
+                int i = (y - top) * width + (flip ? width - 2 - (x - left) : x - left);
                 pixels[i] = pixels[i + 1] = pixels[i + width] = pixels[i + width + 1] = colour;
             }
             return Sprite.QuarterTurns(width, height, pixels);
@@ -36,6 +36,16 @@ internal sealed class SpriteFragment
 
         Frames = Cut(source);
         if (effect != null) Effect = Cut(effect);
+    }
+
+    // Read in screen order so a mirrored limb rotates around its own centre.
+    public static SpriteFragment CutEdge(Sprite source, bool flip, int start, int end)
+    {
+        var cells = new List<(int X, int Y)>();
+        for (int y = 0; y < source.Height; y += 2)
+        for (int x = start; x < end; x += 2)
+            if (source.Opaque(x, y)) cells.Add((x, y));
+        return new SpriteFragment(source, null, cells.ToArray(), flip);
     }
 
     public static List<SpriteFragment> Split(Sprite source, Sprite effect)

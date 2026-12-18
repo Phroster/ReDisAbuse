@@ -337,7 +337,7 @@ internal sealed class Factory : IGameSession
         Transfers = save?.Transfers ?? 0;
         Transfer = null;
         Death = null;
-        Health = save?.Health ?? MaxHealth;
+        Health = MaxHealth;
         Tracks = new BootTracks();
         WallBlood = new WallBlood();
         Weapons = save?.Weapons ?? new Weapons();
@@ -742,7 +742,7 @@ internal sealed class Factory : IGameSession
                 ProjectileEffects.Impact(this, bolt.X, bolt.Y, bolt.ImpactNormal);
             else
             {
-                enemy.Damage(this, PlasmaBolt.Damage, bolt.DirectionX);
+                enemy.Damage(this, PlasmaBolt.Damage, bolt.X, bolt.DirectionX);
                 Sparks.Add(new SparkBurst(bolt.X, bolt.Y, Tick, bolt.ImpactNormal, organic: true));
             }
             Play("impact", enemy == null ? 0.29f : 0.75f);
