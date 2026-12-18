@@ -1,0 +1,35 @@
+{
+  "ProductName": "Disabuse",
+  "CompanyName": "Dean Edis (DeanTheCoder)",
+  "PublisherUrl": "https://github.com/deanthecoder/Disabuse",
+  "BundleIdentifier": "com.deanthecoder.disabuse",
+  "Executable": "Disabuse",
+  "Project": "Disabuse.csproj",
+  "Version": "0.1",
+  "PublishArgs": [
+    "-c",
+    "Release",
+    "--self-contained",
+    "true"
+  ],
+  "Win": {
+    "InnoScript": "Installer/templates/inno.iss",
+    "IconIco": "Assets/Disabuse.ico",
+    "GUID": "{D5FC3B6E-2CDF-456F-ACBE-082447B80C9F}",
+    "RuntimeIdentifier": "win-x64",
+    "InstallOpenAL": false,
+    "PortableZip": true,
+    "ShowRunOnStartupTask": false
+  },
+  "Linux": {
+    "RuntimeIdentifiers": ["linux-x64"]
+  },
+  "Mac": {
+    "RuntimeIdentifiers": [
+      "osx-arm64",
+      "osx-x64"
+    ],
+    "IconIcns": "Assets/Disabuse.icns",
+    "InfoPlist": "Installer/templates/Info.plist"
+  }
+}

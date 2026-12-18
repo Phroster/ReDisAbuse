@@ -1,0 +1,83 @@
+using System.IO.Compression;
+using DTC.Core.Gaming;
+
+namespace Disabuse;
+
+/// <summary>
+/// Artwork and map data for the first campaign level. The build needs only the packed resource.
+/// </summary>
+internal static class FactoryArt
+{
+    public static LevelMap Map { get; private set; }
+    private static readonly Dictionary<string, Sprite> Sprites;
+    static FactoryArt() => Sprites = Load();
+    public static Sprite Get(string name) => Sprites[name];
+
+    public static Sprite[] Sequence(string prefix, int first, int count) =>
+        Enumerable.Range(first, count).Select(i => Get(prefix + i)).ToArray();
+
+    private static Dictionary<string, Sprite> Load()
+    {
+        using var stream = typeof(FactoryArt).Assembly.GetManifestResourceStream("Disabuse.Factory.art.gz");
+        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var reader = new BinaryReader(gzip);
+
+        // The DOS palette is quite dark under the CRT filter. Lift the mid-tones
+        // of the foreground without washing out the black edges of the figures.
+        var original = new int[256];
+        var lit = new int[256];
+        int Lift(int value) => (int)Math.Round(255 * Math.Pow(value / 255.0, 0.75));
+        reader.ReadBytes(3);
+        for (int i = 1; i < original.Length; i++)
+        {
+            int r = reader.ReadByte(), g = reader.ReadByte(), b = reader.ReadByte();
+            const int opaque = unchecked((int)0xff000000);
+            original[i] = opaque | r << 16 | g << 8 | b;
+            lit[i] = opaque | Lift(r) << 16 | Lift(g) << 8 | Lift(b);
+        }
+
+        int[] ReadTint()
+        {
+            var tint = new int[256];
+            reader.ReadBytes(3);
+            for (int i = 1; i < tint.Length; i++)
+                tint[i] = unchecked((int)0xff000000) | Lift(reader.ReadByte()) << 16 |
+                          Lift(reader.ReadByte()) << 8 | Lift(reader.ReadByte());
+            return tint;
+        }
+        var blue = ReadTint();
+        var orange = ReadTint();
+
+        // Use the same curve on both sides of a diagonal join. The dark backing
+        // and the bevel of a ramp often share colours within a single tile.
+        var steel = new int[256];
+        for (int i = 1; i < steel.Length; i++)
+        {
+            int rgb = original[i];
+            int brightness = ((rgb >> 16 & 255) + 2 * (rgb >> 8 & 255) + (rgb & 255)) / 4;
+            int highlight = Math.Clamp((brightness - 28) * 6, 0, 255);
+            int shadow = PixelSurface.Blend(rgb, 0x081322, 98);
+            steel[i] = PixelSurface.Blend(shadow, lit[i], highlight);
+        }
+
+        Dictionary<string, Sprite> images = [];
+        while (reader.ReadString() is { Length: > 0 } name)
+        {
+            int[] palette = name switch
+            {
+                _ when name.StartsWith("city", StringComparison.Ordinal) => original,
+                _ when name.StartsWith("steel", StringComparison.Ordinal) => steel,
+                _ => lit
+            };
+            if (name.StartsWith("ant/", StringComparison.Ordinal))
+                images.Add(name[4..], new Sprite(reader, palette, blue));
+            else if (name.StartsWith("turret/", StringComparison.Ordinal))
+                images.Add(name, new Sprite(reader, palette, orange));
+            else
+                images.Add(name, new Sprite(reader, palette));
+        }
+        Map = System.Text.Json.JsonSerializer.Deserialize<LevelMap>(gzip);
+        Map.BuildCollision();
+        return images;
+    }
+}

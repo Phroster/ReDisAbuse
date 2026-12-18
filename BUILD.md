@@ -1,0 +1,45 @@
+# Building Disabuse
+
+Use the .NET 8 SDK and clone the two submodules with the game.
+
+```sh
+git clone --recurse-submodules https://github.com/DeanTheCoder/Disabuse.git
+cd Disabuse
+dotnet run -c Release
+```
+
+For an existing checkout, run `git submodule update --init --recursive`. [DTC.Core](https://github.com/DeanTheCoder/DTC.Core) supplies the shared game code. [DTC.Installer](https://github.com/DeanTheCoder/DTC.Installer) builds the release packages.
+
+## Run and record
+
+Widescreen is the default. The 854×480 view shows more of the factory on either side at the same pixel scale as the original 640×480 view. To play in 4:3, run `dotnet run -c Release -- --4:3`. Add `--mute` after the argument separator for silence.
+
+The collapsing floor uses simulated fire and smoke by default. To compare the effects, run `dotnet run -c Release -- --fire=hybrid` to mix in the original explosion frames, or use `--fire=sprites` for the original sprite effect.
+
+The original Level 1 has no speed pickup. Run `dotnet run -c Release -- --speed` to put one on the first ramp, just left of the starting point. Once you've collected it, hold the button to run twice as fast and jump higher. Release it to slow down. You keep the power until you restart.
+
+To start with cheats enabled, try `dotnet run -c Release -- --idkfa --iddqd`. Use either switch or both. They apply to the demo and every fresh start.
+
+Run `dotnet run -c Release -- --check` for a scripted traversal and restart check. Add `--autoplay` to test the live demo controller instead.
+
+Run `python capture.py run.mp4` to record a playthrough. This requires NumPy and FFmpeg (or imageio-ffmpeg). The recorder uses the live demo controller with a fixed seed and mixes stereo audio offline. Widescreen captures are 1708×960 and need about 26 GB of temporary space. Use `python capture.py --4:3 run.mp4` for 1280×960.
+
+## Release packages
+
+In GitHub Actions, choose **Installers** and then **Run workflow**. Enter a major.minor version and choose the platforms. Leave **Create a GitHub release** off for a test build. For a release, enable it to publish the selected packages together once the builds succeed.
+
+| Platform | Output |
+| --- | --- |
+| Windows x64 | Inno Setup installer and portable ZIP |
+| macOS | Separate Apple silicon and Intel DMGs |
+| Linux x64 | Compressed tar archive |
+
+To build locally, use Python 3 on the target OS and run `python Installer/pack.py --version 0.1` from the root. Windows requires Inno Setup 6. The packer updates the project version and writes the packages under `dist/`. The platform settings live in [packaging.json](packaging.json).
+
+## Assets
+
+The game builds with the assets in this repository.
+
+The build embeds `Factory.art.gz`. To regenerate it, download [abuse-lib_2.00.orig.tar.gz](https://archive.debian.org/debian/pool/main/a/abuse-lib/abuse-lib_2.00.orig.tar.gz) and run `python pack_art.py abuse-lib_2.00.orig.tar.gz`. The script checks the archive's SHA-256 and compares each art file against its pinned [abuse-game Git blob ID](https://github.com/darealshinji/abuse-game/tree/e5d094aea480918767ed91f34a73be9e344702e3/data/art) before packing selected graphics, their palettes and the first campaign map from the archive.
+
+Run `python make_audio.py` with NumPy to regenerate the synthesised effects. Keep `Sounds/blast.wav` alongside them. The explosion sample and shareware data credits are in the [README](README.md#credits).

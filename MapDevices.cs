@@ -1,0 +1,318 @@
+using static Disabuse.FactoryArt;
+
+namespace Disabuse;
+
+internal sealed class MapDevices
+{
+    private static readonly Sprite ClosedGate = Get("door6");
+    public readonly MapObject[] Portals = OfKind("TP_DOOR", "TELE2");
+    public readonly MapObject[] Gates = OfKind("SWITCH_DOOR");
+    public readonly MapObject[] Switches = OfKind("SWITCH", "SWITCH_ONCE");
+    public readonly Turret[] Turrets = OfKind("SPRAY_GUN").Select(o => new Turret(o)).ToArray();
+    public readonly ForceField[] Fields = OfKind("FORCE_FIELD").Select(o => new ForceField(o)).ToArray();
+    public readonly FallingRock[] Rocks = OfKind("BOLDER").Select(o => new FallingRock(o)).ToArray();
+    public readonly List<RockFragment> Fragments = [];
+    public readonly SwitchedLight[] Dimmers = Map.Lights.Where(l => l.SensorId != 0).Select(l => new SwitchedLight(l)).ToArray();
+    private readonly MapObject[] m_sensors;
+    public readonly MapLift[] Lifts = OfKind("SMART_PLAT_SMALL").Select(o => new MapLift(o)).ToArray();
+    public readonly AntCrack[] Cracks = OfKind("ANT_CRACK").Select(o => new AntCrack(o)).ToArray();
+    public readonly Pickup[] Pickups;
+    private readonly Dictionary<int, Pickup> m_pickupsById;
+    private readonly MapObject m_mover = Map.Find("SWITCH_MOVER");
+    private readonly MapObject m_station, m_packSensor, m_padSensor;
+    private static readonly MapObject[] Stations = OfKind("RESTART_POSITION");
+    public readonly BreakableTerrain Terrain;
+    public readonly MapObject Exit = Map.Find("NEXT_LEVEL");
+    private readonly int[] m_frames = new int[Map.Objects.Length + 1];
+    private readonly int[] m_openedAt = new int[Map.Objects.Length + 1];
+    private readonly bool[] m_enabled = new bool[Map.Objects.Length + 1];
+    private int m_gateTick = -1;
+    private readonly int[][] m_releases = new int[Map.Objects.Length + 1][];
+
+    public MapDevices(Random random, FloorFireMode fireMode, bool speedPickup)
+    {
+        Terrain = new BreakableTerrain(fireMode);
+        m_sensors = Turrets.Select(gun => gun.Trigger).Where(o => o.Kind == "SENSOR")
+            .Concat(Fields.Select(f => f.Sensor)).Concat(Rocks.Select(r => r.Sensor)).Distinct().ToArray();
+        var items = OfKind("HEALTH", "POWER_FAST", "MBULLET_ICON5", "MBULLET_ICON20",
+            "GRENADE_ICON2", "GRENADE_ICON10", "ROCKET_ICON2", "FBOMB_ICON1");
+        // Level 1 has no speed pickup. The optional test one sits on the opening ramp.
+        if (speedPickup) items = [.. items, new MapObject(0, "POWER_FAST", 240, 190, 0, [])];
+        Pickups = items.Select(o => new Pickup(o, Terrain)).ToArray();
+        m_pickupsById = Pickups.ToDictionary(p => p.Id);
+        // The station and the inverted pickup sensor feed the mover's AND gate.
+        var gate = Map.Linked(m_mover);
+        m_station = Map.Linked(gate);
+        m_packSensor = Map.Linked(Map.Linked(gate, 1));
+        m_padSensor = Map.Objects.Single(o => o.Kind == "SENSOR" && o.Links.Contains(m_mover.Id));
+        // Shuffle each sensor's group once per wave. A minimum gap keeps even
+        // opposing walls from releasing a pair on the same tick.
+        var ambushes = Map.Objects.Where(o => o.Links.Length > 0 &&
+            o.Kind is "ANT_CRACK" or "ANT_ROOF" or "HIDDEN_ANT").GroupBy(o => o.Links[0]);
+        foreach (var group in ambushes)
+        {
+            var sources = group.ToArray();
+            foreach (var source in sources)
+                m_releases[source.Id] = new int[Math.Max(1, source.SpawnCount)];
+
+            int delay = random.Next(4);
+            int waves = sources.Max(o => m_releases[o.Id].Length);
+            for (int wave = 0; wave < waves; wave++)
+            {
+                random.Shuffle(sources);
+                foreach (var source in sources)
+                {
+                    var releases = m_releases[source.Id];
+                    if (wave >= releases.Length) continue;
+                    if (wave > 0)
+                        delay = Math.Max(delay, releases[wave - 1] + AntCrack.CycleTicks + random.Next(2, 11));
+                    releases[wave] = delay;
+                    delay += random.Next(5, 10);
+                }
+            }
+        }
+    }
+
+    public static MapObject StationAt(double x, double y)
+    {
+        foreach (var station in Stations)
+            if (Math.Abs(station.X - x) < 46 && Math.Abs(station.Y - y) < 64) return station;
+        return null;
+    }
+
+    internal void Save(BinaryWriter writer)
+    {
+        writer.Write(m_gateTick);
+        for (int i = 0; i < m_frames.Length; i++)
+        {
+            writer.Write(m_frames[i]);
+            writer.Write(m_openedAt[i]);
+            writer.Write(m_enabled[i]);
+        }
+        Terrain.Save(writer);
+        foreach (var pickup in Pickups) pickup.Save(writer);
+        foreach (var crack in Cracks) crack.Save(writer);
+        foreach (var lift in Lifts) lift.Save(writer);
+        foreach (var turret in Turrets) turret.Save(writer);
+        foreach (var rock in Rocks) rock.Save(writer);
+        foreach (var field in Fields) field.Save(writer);
+        foreach (var light in Dimmers) writer.Write(light.Elapsed);
+    }
+
+    internal void Load(BinaryReader reader)
+    {
+        m_gateTick = reader.ReadInt32();
+        for (int i = 0; i < m_frames.Length; i++)
+        {
+            m_frames[i] = reader.ReadInt32();
+            m_openedAt[i] = reader.ReadInt32();
+            m_enabled[i] = reader.ReadBoolean();
+        }
+        if (Enabled(m_mover)) RedirectPortal();
+        Terrain.Load(reader);
+        foreach (var pickup in Pickups) pickup.Load(reader);
+        foreach (var crack in Cracks) crack.Load(reader);
+        foreach (var lift in Lifts) lift.Load(reader);
+        foreach (var turret in Turrets) turret.Load(reader);
+        foreach (var rock in Rocks) rock.Load(reader);
+        foreach (var field in Fields) field.Load(reader);
+        foreach (var light in Dimmers) light.Elapsed = reader.ReadInt32();
+    }
+
+    private void RedirectPortal()
+    {
+        int index = Array.FindIndex(Portals, p => p.Id == m_mover.Links[1]);
+        Portals[index] = Portals[index] with { X = m_mover.X, Y = m_mover.Y };
+        m_enabled[m_mover.Id] = true;
+    }
+
+    public int ReleaseDelay(MapObject source, int wave = 0) =>
+        source.Links.Length == 0 ? 0 : m_releases[source.Id][wave];
+
+    private static MapObject[] OfKind(params string[] kinds) => Map.Objects.Where(o => kinds.Contains(o.Kind)).ToArray();
+
+    public int Frame(MapObject obj) => m_frames[obj.Id];
+    public bool StartedOpening(MapObject obj, int tick) => tick > 0 && m_openedAt[obj.Id] == tick;
+    public bool Enabled(MapObject obj) => m_enabled[obj.Id];
+
+    public (int Found, int Total) Secrets()
+    {
+        // Three panels unlock linked sections. The rocket cache has a single
+        // wide wall instead. The fifth secret is the redirected firebomb pad.
+        int found = Enabled(m_mover) ? 1 : 0, total = 1;
+        foreach (var piece in Terrain.Sections)
+        {
+            if (piece.Trigger != null || !piece.OpensPassage && Map.Objects[piece.Id - 1].Kind != "HIDDEN_WALL_3WAL")
+                continue;
+            total++;
+            if (piece.Broken) found++;
+        }
+        return (found, total);
+    }
+
+    public int SwitchAge(MapObject button, int tick) => Enabled(button) ? tick - m_openedAt[button.Id] : -1;
+
+    public Turret TurretAt(int x, int y)
+    {
+        foreach (var gun in Turrets)
+            if (gun.Contains(x, y)) return gun;
+        return null;
+    }
+
+    public FallingRock RockAt(int x, int y)
+    {
+        foreach (var rock in Rocks)
+            if (Math.Abs(rock.X - x) <= 60 && rock.Contains(x, y)) return rock;
+        return null;
+    }
+
+    public MapObject Portal(int id)
+    {
+        foreach (var portal in Portals)
+            if (portal.Id == id) return portal;
+        throw new ArgumentException($"Unknown portal {id}.");
+    }
+
+    // The pods in the starting passage wait for both packs to be taken.
+    public bool PickupsCollected(MapObject sensor)
+    {
+        if (sensor.Kind != "DEATH_SENSOR" || sensor.Links.Length == 0) return false;
+        foreach (int id in sensor.Links)
+            if (!m_pickupsById.TryGetValue(id, out var item) || !item.Collected) return false;
+        return true;
+    }
+
+    // The gate retracts upwards. Shots and light pass under the same moving edge.
+    public int LowerEdge(MapObject gate) => gate.Y - (Frame(gate) switch
+    {
+        0 => 0,
+        1 => 28,
+        2 => 44,
+        3 => 92,
+        4 => 102,
+        _ => 120
+    });
+
+    public bool StopsShot(int x, int y)
+    {
+        if (Terrain.Contains(x, y)) return true;
+        foreach (var gate in Gates)
+            if (x >= gate.X - ClosedGate.Anchor && x < gate.X - ClosedGate.Anchor + ClosedGate.Width &&
+                y >= gate.Y - ClosedGate.Height && y < LowerEdge(gate))
+                return true;
+        foreach (var lift in Lifts)
+            if (lift.Over(x) && y >= lift.Y && y < lift.Y + 18)
+                return true;
+        return false;
+    }
+
+    private const int PlayerReach = 34;
+
+    // The shutter extends farther right than left. Use the same edges for
+    // actors approaching the door and for the check before it closes.
+    private static bool InDoorway(MapObject gate, int x, int feet, int reach)
+    {
+        int left = gate.X - ClosedGate.Anchor;
+        return x + reach > left && x - reach < left + ClosedGate.Width &&
+               feet > gate.Y - ClosedGate.Height && feet < gate.Y + 42;
+    }
+
+    public int ClearOfDoors(int x, int feet, int reach)
+    {
+        foreach (var gate in Gates)
+        {
+            if (Frame(gate) == 5 || !InDoorway(gate, x, feet, reach)) continue;
+            int left = gate.X - ClosedGate.Anchor;
+            return x < left + ClosedGate.Width / 2 ? left - reach : left + ClosedGate.Width + reach;
+        }
+        return x;
+    }
+
+    public MapLift LiftUnder(double x, double feet)
+    {
+        foreach (var lift in Lifts)
+            if (lift.Under(x, feet)) return lift;
+        return null;
+    }
+
+    public bool Blocks(int x, int feet)
+    {
+        foreach (var rock in Rocks)
+            if (rock.Blocks(x, feet)) return true;
+        if (Terrain.Contains(x - 8, feet - 1) || Terrain.Contains(x + 8, feet - 1) ||
+            Terrain.Contains(x - 8, feet - 24) || Terrain.Contains(x + 8, feet - 24) ||
+            Terrain.Contains(x - 8, feet - 48) || Terrain.Contains(x + 8, feet - 48)) return true;
+        return ClearOfDoors(x, feet, PlayerReach) != x;
+    }
+
+    public bool Update(int tick, double x, double y, bool use, List<Ant> ants)
+    {
+        bool clunk = false;
+        // A short trip through the trigger starts the trap. Its reset area is much larger.
+        foreach (var sensor in m_sensors)
+            m_enabled[sensor.Id] = Enabled(sensor)
+                ? Math.Abs(x - sensor.X) <= sensor.OffX && Math.Abs(y - sensor.Y) <= sensor.OffY
+                : sensor.Senses(x, y);
+        bool Near(MapObject obj, int range) => Math.Abs(x - obj.X) < range && Math.Abs(y - obj.Y) < 64;
+        if (use && Near(m_station, 46) && !Enabled(m_station))
+        {
+            m_enabled[m_station.Id] = true;
+            clunk = true;
+        }
+        // Move the actual return pad once, leaving the shared level data untouched.
+        if (Enabled(m_station) && !Enabled(m_mover) && m_padSensor.Senses(x, y) && !PickupsCollected(m_packSensor))
+            RedirectPortal();
+        foreach (var button in Switches)
+        {
+            if (!use || !Near(button, 46) || button.Kind == "SWITCH_ONCE" && Enabled(button)) continue;
+            m_enabled[button.Id] = !Enabled(button);
+            m_openedAt[button.Id] = tick;
+            clunk = true;
+        }
+        if (tick % 4 != 0) return clunk;
+        foreach (var portal in Portals)
+            if (portal.Kind == "TP_DOOR")
+                Animate(portal, Near(portal, 110), 4);
+
+        foreach (var door in Gates)
+        {
+            var trigger = Map.Linked(door);
+            if (trigger.Kind == "GATE_XOR")
+            {
+                bool open = Enabled(Map.Linked(trigger)) ^ Enabled(Map.Linked(trigger, 1));
+                if (!open && Frame(door) == 5 && Occupied(door)) continue;
+                Animate(door, open, 5);
+                continue;
+            }
+
+            // The four tunnel doors share a chain of delay gates and a sensor.
+            int delay = 0;
+            while (trigger.Kind == "GATE_DELAY")
+            {
+                trigger = Map.Linked(trigger);
+                delay += 12;
+            }
+            if (m_gateTick < 0 && Near(Map.Linked(trigger), 80)) m_gateTick = tick;
+            Animate(door, m_gateTick >= 0 && tick - m_gateTick >= delay, 5);
+        }
+        return clunk;
+
+        bool Occupied(MapObject door)
+        {
+            if (InDoorway(door, (int)x, (int)y, PlayerReach)) return true;
+            foreach (var ant in ants)
+                if (ant.Active && InDoorway(door, ant.X, ant.Y, Ant.DoorReach)) return true;
+            return false;
+        }
+
+        void Animate(MapObject obj, bool open, int last)
+        {
+            if (open && Frame(obj) == 0)
+            {
+                m_openedAt[obj.Id] = tick;
+                clunk = true;
+            }
+            m_frames[obj.Id] = Math.Clamp(Frame(obj) + (open ? 1 : -1), 0, last);
+        }
+    }
+}

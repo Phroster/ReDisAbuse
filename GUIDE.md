@@ -1,0 +1,47 @@
+# Level 1 guide
+
+## Getting started
+
+The animated title plays for eight seconds before the live demo starts. **Click or press a gameplay key at any time to start your own game from the beginning.** Moving the mouse or scrolling the wheel leaves the demo running. The computer knows the route through the factory and reacts to the ants as they appear.
+
+Head left from the starting ledge to get down into the factory. Press Down near switches and in front of teleporters and the exit. On a lift, press Down to descend and Up to ride back.
+
+Stand by a hand scanner and press **Down** or **S** to save. All three stations share one checkpoint. Listen for the two confirmation notes and look for **SAVED**. The demo leaves your save alone.
+
+After a death the scanner rebuilds you automatically, with the health, ammunition and level progress you had when you saved. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
+
+**Esc** returns to the demo. **F9** loads your last checkpoint, even after closing and reopening the game. The file is stored in the local application data folder under `Disabuse/level01.sav`.
+
+## Health and weapons
+
+You start with 100 HP. Ant and turret shots cost 5 HP each, with half a second of protection after a hit. Each red heart restores up to 10 HP. At full health you can leave it for the return trip. At 25 HP or less, you'll hear heavy breathing inside the helmet and the occasional crackle from the suit.
+
+The plasma gun fires three shots a second when empty and five with ammo. Small and large packs give you 5 and 20 rounds respectively.
+
+Your first pickup of each new weapon equips it. Grenades bounce once, rockets steer towards visible ants and open turrets, and firebombs skip along the floor. Ants caught in the flames stop attacking and take damage as they burn. A glancing hit can leave them alive.
+
+Each of the four green bars on the bottom-left display represents 25 HP and dims as you take damage. The highlighted weapon is the one you're holding. The number beneath each weapon is its remaining ammo.
+
+Scroll the mouse wheel or use `,` and `.` to cycle through weapons. When you fire the last round, the game picks the most powerful loaded weapon, in order of rockets, firebombs, grenades and plasma. Plasma still works when you're out of ammo.
+
+## Inside the factory
+
+Ants drop from the ceiling or break through cracks in the walls. Ten cracks can release up to 23 ants, including two tougher blue ones. Shooting through a cracked ceiling panel disturbs one of the nests. Ants chase you, pounce and fire yellow shots. A wounded ant can leap onto the ceiling and fire from above. Their decisions follow the shareware ant script, with timing adapted for the 60 Hz simulation.
+
+Some walls hide side passages. Repeated hits crack the panels and a blast can take out the blocks behind them. Autoplay explores all three passages, opens the ceiling nest and takes a detour for four firebombs.
+
+To find the firebombs yourself, step off the teleport pad beneath the two hidden ants and go right to the console. Press Down or S there, then return to the pad and use it again. Leave the ammo pack just left of the pad alone until you've made the trip.
+
+Watch the floor near the small ammo pack. Running to the far end triggers an ambush and a chain of explosions. You can also shoot through the floor early and pick up the pack at the bottom of the shaft.
+
+Once you land, head left to the red switch. Press Down or S to toggle the five ceiling turrets behind you. Lure ants underneath to catch them in the crossfire, or shoot the turrets while they're open. The two guns in the shaft and the nine in the room full of hearts have their own motion sensors.
+
+In the lower corridor, three force fields close behind you. Cross the deck to the lift on the right and press Up. At the top, head left past the hearts and press Down or S by the red switch. The trapdoors under your feet open once. After the floor below explodes, look for the light coming on beneath the yellow-striped hatch to the left and wait for it to open.
+
+## The exit
+
+Five spiked balls guard the exit. Keep running to get underneath them before they land, or back up and shoot them apart. Watch out for the smaller pieces.
+
+When you teleport out, the game counts up your kills, pickups, secrets and time. Kills include ants and turrets destroyed by traps or crossfire. There are five secrets to uncover. The screen then melts away to reveal the next demo. A little nod to DOOM.
+
+See the [Level 1 checklist](TODO.md) for outstanding work.

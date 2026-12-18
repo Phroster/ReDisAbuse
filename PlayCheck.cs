@@ -1,0 +1,188 @@
+using Avalonia.Input;
+using DTC.Core.Gaming;
+using System.Runtime.InteropServices;
+
+namespace Disabuse;
+
+/// <summary>
+/// Exercise the loaded map using the same controls as the player.
+/// </summary>
+internal static class PlayCheck
+{
+    public static void Run(string path, bool autoPlay, Cheats cheats)
+    {
+        // Use the same ambush order for repeatable traversals and captures.
+        using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
+        int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
+        using var output = path == null ? null : File.Create(path);
+        if (output != null) File.WriteAllText(path + ".size", $"{Factory.Width * 2} {Factory.Height * 2}");
+        var frame = new int[Factory.Width * Factory.Height];
+        using var cues = path == null ? null : File.CreateText(path + ".cues");
+        int shots = 0, firebombs = 0, fields = 0, recordingTick = 0;
+        game.SoundPlayed += (name, pan, volume) =>
+        {
+            if (name is "discharge" or "thump" or "launch") shots++;
+            if (name == "thump" && game.Weapons.Selected == PickupKind.Firebombs) firebombs++;
+            cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume}"));
+        };
+        var crt = new CrtMask(Factory.Width, Factory.Height, Factory.Width * 2, Factory.Height * 2,
+            crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount);
+        var filtered = new int[frame.Length * 4];
+
+        void Tap(Key key)
+        {
+            game.SetKey(key, true);
+            game.SetKey(key, false);
+        }
+
+        void Advance()
+        {
+            recordingTick++;
+            game.Update(1.0 / 60);
+            if (game.FieldHum.Volume > 0)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} field {game.FieldHum.Pan} {game.FieldHum.Volume}"));
+            if (game.FanWhirr.Volume > 0)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} fan {game.FanWhirr.Pan} {game.FanWhirr.Volume} {game.FanWhirr.Pitch}"));
+            if (game.Breathing.Volume > 0)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} breath {game.Breathing.Pan} {game.Breathing.Volume}"));
+            if (game.SpeedMotor.Volume > 0)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} speed {game.SpeedMotor.Pan} {game.SpeedMotor.Volume} {game.SpeedMotor.Pitch}"));
+            if (fields < game.Devices.Fields.Length)
+                fields = Math.Max(fields, game.Devices.Fields.Count(f => f.Active));
+            if (!FactoryArt.Map.Fits((int)game.X, (int)game.Y) ||
+                game.X < game.Camera || game.X - game.Camera >= Factory.Width ||
+                game.Y - game.CameraY is < 48 or >= Factory.Height)
+                throw new InvalidOperationException($"Player outside the playable area on tick {game.Tick}.");
+            if (output != null && recordingTick % 2 == 0)
+            {
+                game.CopyFrame(frame);
+                crt.Draw(frame, filtered);
+                output.Write(MemoryMarshal.AsBytes(filtered.AsSpan()));
+            }
+        }
+
+        if (autoPlay)
+        {
+            // Let the same controller as the live demo handle combat and movement.
+            for (int i = 0; i < 150 * 60 && !game.Ended; i++) Advance();
+        }
+        else
+            CheckRoute(game, Tap, Advance, initialAmmo);
+
+        if (!game.Won || game.Transfers != (autoPlay ? 5 : 3))
+            throw new InvalidOperationException($"Did not reach the exit. Tick {game.Tick} at {game.X:F0},{game.Y:F0}.");
+        if (fields != 3 || game.Devices.Rocks.Count(r => r.Released) != 5)
+            throw new InvalidOperationException("Expected three force fields and five falling boulders on the route.");
+        if (autoPlay && (game.Devices.Dimmers.Count(l => l.Triggered) != 3 ||
+                         game.Devices.Dimmers.Count(l => l.Current != null) != 2))
+            throw new InvalidOperationException("Expected the starting lamp off and both hidden lights on.");
+        if (autoPlay)
+        {
+            if (game.Devices.Pickups.Any(p => !p.Collected && p.Kind is PickupKind.Grenades or PickupKind.Rockets or PickupKind.Firebombs))
+                throw new InvalidOperationException("Autoplay missed a special weapon pack on the secret room route.");
+            if (firebombs == 0) throw new InvalidOperationException("Autoplay never used a firebomb.");
+            Console.WriteLine($"Autoplay reached the exit in {game.Tick} ticks with {game.Health} health, " +
+                              $"{game.Grenades} grenades, {game.Rockets} rockets and {game.Firebombs} firebombs left. Fired {shots} shots.");
+        }
+        if (cheats.Speed && !game.HasSpeed)
+            throw new InvalidOperationException("Missed the speed pickup on the first ramp.");
+        if (cheats.Invincible && game.Health != Factory.MaxHealth)
+            throw new InvalidOperationException("Lost health with IDDQD enabled.");
+        for (int i = 0; i < 15 * 60 && (game.Won || game.Melting); i++) Advance();
+        if (game.Ended || game.Melting || !game.AutoPlaying)
+            throw new InvalidOperationException("The level report did not return to the demo.");
+        Tap(Key.R);
+        if (game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
+            game.Grenades != initialAmmo || game.Rockets != initialAmmo || game.Firebombs != initialAmmo ||
+            game.Smoke.Count != 0 || game.EnemyShots.Count != 0 || game.Devices.Turrets.Any(gun => gun.Active) ||
+            game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
+            game.Devices.Dimmers.Any(l => l.Triggered))
+            throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    private static void CheckRoute(Factory game, Action<Key> tap, Action advance, int initialAmmo)
+    {
+        void Walk(int target, int depth, bool use = false)
+        {
+            int start = game.Tick;
+            // Crossing the intact lower deck to the second lift takes over 900 ticks.
+            const int timeout = 20 * 60;
+            while (!game.Ended && game.Tick - start < timeout)
+            {
+                double dx = target - game.X;
+                game.SetKey(Key.Right, dx > 9);
+                game.SetKey(Key.Left, dx < -9);
+                if (Math.Abs(dx) < 10 && game.Y >= depth && game.Grounded)
+                {
+                    game.SetKey(Key.Right, false);
+                    game.SetKey(Key.Left, false);
+                    if (use) tap(Key.Down);
+                    advance();
+                    while (game.InTransit && game.Tick - start < timeout) advance();
+                    if (game.InTransit) throw new InvalidOperationException("Transfer did not finish.");
+                    Console.WriteLine($"Tick {game.Tick} at {game.X:F0},{game.Y:F0}, transfers {game.Transfers}");
+                    return;
+                }
+                if (game.Grounded && game.EnemyShots.Any(s => Math.Abs(s.X - game.X) < 78 && Math.Abs(s.Y - game.Y + 30) < 25))
+                    tap(Key.Space);
+                advance();
+            }
+            throw new InvalidOperationException($"Stuck at {game.X:F0},{game.Y:F0} aiming for {target},{depth} grounded {game.Grounded}");
+        }
+
+        for (int i = 0; i < 75; i++) advance();
+        Walk(90, 746);
+        Walk(1050, 746, true);
+        if (game.Ammo != Math.Min(Weapons.Capacity, initialAmmo + 40))
+            throw new InvalidOperationException("Expected two ammo packs before the first switch.");
+        Walk(2010, 836);
+        Walk(690, 1310, true);
+        Walk(690, 1676);
+        var pack = FactoryArt.Map.Find("MBULLET_ICON5");
+        // Pass the large pack just beyond the lift before checking the small one.
+        Walk(900, 1676);
+        int ammo = game.Ammo;
+        Walk(pack.X, pack.Y);
+        if (game.Ammo != Math.Min(Weapons.Capacity, ammo + 5) || !game.Devices.Terrain.Contains(pack.X, (int)game.Y))
+            throw new InvalidOperationException("Expected the small pack on the intact floor.");
+        Walk(2130, 2000);
+        if (game.Devices.Terrain.Contains(pack.X, pack.Y + 2))
+            throw new InvalidOperationException("The floor did not collapse.");
+        // Walk out of the shaft sensor and operate the independent ceiling battery.
+        var guns = game.Devices.Turrets.Where(gun => gun.Trigger.Kind == "SWITCH").ToArray();
+        if (guns.Length != 5 || guns.Any(gun => gun.Active) || game.Devices.Turrets.Count(gun => gun.Active) != 2)
+            throw new InvalidOperationException("Only the two shaft turrets should be active after the drop.");
+        var button = guns[0].Trigger;
+        Walk(button.X, button.Y, true);
+        for (int i = 0; i < 20; i++) advance();
+        var rounds = game.EnemyShots.Where(s => s.Velocity.Y > 0 && s.Y > guns[0].Y).ToArray();
+        if (guns.Any(gun => !gun.Active) || rounds.Length == 0 || rounds.Max(s => s.Y) - rounds.Min(s => s.Y) < 8)
+            throw new InvalidOperationException("Expected staggered fire from the five ceiling turrets.");
+        tap(Key.Down);
+        for (int i = 0; i < 20; i++) advance();
+        if (guns.Any(gun => gun.Active)) throw new InvalidOperationException("The turrets failed to close.");
+        Walk(990, 2900);
+        Walk(4350, 2880, true);
+        var release = FactoryArt.Map.Find("SWITCH_ONCE");
+        Walk(release.X, release.Y, true);
+        var deck = game.Devices.Terrain;
+        if (!deck.Contains(release.X, 1444) || !deck.Contains(3390, 2884))
+            throw new InvalidOperationException("The trapdoors or deck opened before the switch animation.");
+        tap(Key.Down);
+        for (int i = 0; i < 20; i++) advance();
+        if (!game.Devices.Enabled(release) || deck.Contains(release.X, 1444) || !deck.Contains(3390, 2884))
+            throw new InvalidOperationException("The one-shot switch should only open the upper doors immediately.");
+        Walk(3390, 2914);
+        if (deck.Contains(3390, 2884) || !deck.Contains(3390, 2914))
+            throw new InvalidOperationException("The lower hatch should hold after the deck breaks.");
+        Walk(3390, 3290);
+        Walk(4680, 3290, true);
+        if (game.Devices.Turrets.Count(gun => gun.Active) != 9)
+            throw new InvalidOperationException("Expected nine turrets in the room with the hearts.");
+        Walk(2940, 2090, true);
+        Walk(4320, 1140, true);
+        game.SetKey(Key.LeftCtrl, true);
+        Walk(game.Devices.Exit.X, game.Devices.Exit.Y - 12, true);
+        game.SetKey(Key.LeftCtrl, false);
+    }
+}

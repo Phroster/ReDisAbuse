@@ -1,0 +1,269 @@
+using System.Numerics;
+using static Disabuse.Factory;
+using static Disabuse.FactoryArt;
+
+namespace Disabuse;
+
+/// <summary>
+/// Knows the route through the factory. Combat decisions use the current
+/// view of the room and feed the same movement and attack logic as a player.
+/// </summary>
+internal sealed class AutoPlayer
+{
+    private static readonly MapObject Exit = Map.Find("NEXT_LEVEL");
+    private static readonly AutoGoal[] Route =
+    [
+        new(334, 150, ExploreTo: 1300),                         // Starting passage
+        new(90, 746), new(1050, 746, Use: true), new(2010, 836),
+        new(2170, 836, ExploreTo: 2330),                        // Ceiling nest
+        new(690, 1310, Use: true), new(690, 1676),               // Ride the lift
+        new(2308, 1676), new(2130, 2000),                       // Trigger the collapsing floor
+        new(1020, 2330, Drop: true), new(1098, 2480, ExploreTo: 1600),
+        new(990, 2900), new(4350, 2880, Use: true),             // Ride the second lift up
+        new(3810, 1440, Use: true), new(3870, 2600, Drop: true), // Centre the fall through the trapdoors
+        new(3390, 3290),                                       // Wait for the lower hatch
+        new(4680, 3290, Use: true), new(2940, 2090, Use: true),
+        new(2826, 1280, Use: true), new(2640, 1280, Use: true),  // Redirect the pad at the console
+        new(2832, 2510), new(3040, 2510), new(2936, 2510, Use: true),
+        new(4320, 1140, Use: true),
+        new(3540, 414, Drop: true), new(3410, 628, ExploreTo: 3150),
+        new(Exit.X, Exit.Y - 12, Use: true)
+    ];
+
+    private int m_goal, m_holdUntil, m_lastTransfer;
+    private int m_exploringSince, m_enterAfter;
+    private Ant m_target;
+    private Vector2 m_previous, m_aim;
+    public int Move { get; private set; }
+    public bool Use { get; private set; }
+    public bool Jump { get; private set; }
+    public bool Fire { get; private set; }
+    public (int X, int Y) Aim { get; private set; }
+
+    public void Update(Factory game)
+    {
+        var goal = Route[m_goal];
+        double dx = goal.X - game.X;
+        Move = Math.Abs(dx) < 10 ? 0 : Math.Sign(dx);
+        Use = Jump = false;
+        int x = (int)game.X, y = (int)game.Y - 29;
+        if (game.Transfers != m_lastTransfer)
+        {
+            m_lastTransfer = game.Transfers;
+            m_target = null;
+            m_holdUntil = 0;
+        }
+
+        var target = ChooseTarget(game, x, y, out int nearby);
+        Vector2? wall = null;
+        bool arrived = Move == 0 && game.Y >= goal.Depth && (game.Grounded || goal.Drop);
+        if (goal.ExploreTo != 0)
+        {
+            if (arrived && m_exploringSince == 0) m_exploringSince = game.Tick;
+            // Skip a missed ledge or a room that could stall the recording.
+            if (game.Y > goal.Depth + 100 || m_exploringSince != 0 && game.Tick - m_exploringSince > 600)
+                NextGoal();
+            else if (m_exploringSince != 0)
+            {
+                Move = 0;
+                if (target == null && game.Grounded && Explore(game, goal, out wall))
+                    NextGoal();
+            }
+        }
+        else if (arrived)
+        {
+            Use = goal.Use;
+            NextGoal();
+        }
+        if (game.Grounded && Math.Abs(dx) > 48 && game.Devices.LiftUnder(game.X, game.Y) == null)
+        {
+            // Plant the feet for a short burst. Never wait indefinitely for
+            // a retreating ant, or stop on the plates as they give way.
+            if (target != null && !game.Devices.Terrain.Contains(x, (int)game.Y))
+            {
+                if (target != m_target && game.Tick >= m_holdUntil && Math.Abs(target.X - x) is > 65 and < 285)
+                    m_holdUntil = game.Tick + 48;
+                if (game.Tick < m_holdUntil) Move = 0;
+            }
+            if (m_exploringSince == 0 && game.Health <= MaxHealth / 2 && nearby == 0) SeekHeart(game, x, y);
+            // Jumping left here lands back on the starting walkway, above the ramp to the lift.
+            bool enteringRamp = goal.Depth == 1310 && x is > 1830 and < 2200;
+            Jump = !enteringRamp && IncomingShot(game, x, y);
+        }
+
+        var turret = target == null && wall == null ? ChooseTurret(game, x, y) : null;
+        if (game.Weapons.Ready && turret != null)
+            game.Weapons.Select(PickupKind.Bullets);
+        else if (game.Weapons.Ready && (target != null || wall != null))
+        {
+            int range = target == null ? 0 : Math.Abs(target.X - x);
+            // If the arc keeps missing a ceiling panel, finish it with a straight shot.
+            bool tryGrenade = wall != null ? game.Tick - m_exploringSince < 160 : range is > 75 and < 240;
+            game.Weapons.Select(range > 75 && game.Firebombs > 0 && target.Grounded ? PickupKind.Firebombs
+                : range > 90 && game.Rockets > 0 ? PickupKind.Rockets
+                : tryGrenade && game.Grenades > 0 ? PickupKind.Grenades
+                : PickupKind.Bullets);
+        }
+        AimAt(game, target, wall ?? turret, x, y);
+        m_target = target;
+    }
+
+    private void NextGoal()
+    {
+        if (m_goal < Route.Length - 1) m_goal++;
+        m_exploringSince = m_enterAfter = 0;
+    }
+
+    private bool Explore(Factory game, AutoGoal goal, out Vector2? wall)
+    {
+        wall = null;
+        int x = (int)game.X, y = (int)game.Y - 32;
+        int direction = Math.Sign(goal.ExploreTo - goal.X);
+        int best = int.MaxValue;
+        foreach (var piece in game.Devices.Terrain.Sections)
+        {
+            if (piece.Broken || piece.Trigger != null || piece.CentreY > y + 16 || y - piece.CentreY > 180 ||
+                !goal.InRoom(piece.CentreX)) continue;
+            bool overhead = piece.Top + piece.Height < y - 50;
+            int u = overhead ? piece.CentreX : direction > 0 ? piece.Left : piece.Left + piece.Width - 1;
+            int v = overhead ? piece.Top + piece.Height - 1 : piece.CentreY;
+            if (u - game.CombatLeft is < 8 or >= StandardWidth - 8 || v - game.CameraY is < 8 or >= Height - 8 ||
+                !game.ClearPath(x, y, overhead ? u : u - direction, overhead ? v + 1 : v)) continue;
+            // Prefer the exposed weak panel that releases the rest of the wall.
+            int score = Math.Abs(u - x) + Math.Abs(v - y) - (piece.OpensPassage ? 180 : 0);
+            if (score >= best) continue;
+            best = score;
+            wall = new Vector2(u, v);
+        }
+        if (wall != null)
+        {
+            m_enterAfter = game.Tick + 34;
+            return false;
+        }
+        if (game.Tick < m_enterAfter) return false;
+
+        // Walk through every pack, including drops from the ceiling. Revisit
+        // anything missed during combat before rejoining the main route.
+        int next = goal.ExploreTo;
+        int nearest = int.MaxValue;
+        foreach (var item in game.Devices.Pickups)
+        {
+            if (!item.Available || item.IsHeart && game.Health == MaxHealth ||
+                !goal.InRoom(item.X) || Math.Abs(item.CentreY - y) > 64) continue;
+            int distance = Math.Abs(item.X - x);
+            if (distance >= nearest) continue;
+            nearest = distance;
+            next = item.X;
+        }
+        Move = Math.Sign(next - x);
+        return nearest == int.MaxValue && Math.Abs(next - x) < 10;
+    }
+
+    private Ant ChooseTarget(Factory game, int x, int y, out int nearby)
+    {
+        nearby = 0;
+        Ant best = null;
+        float bestScore = float.MaxValue;
+        foreach (var ant in game.Ants)
+        {
+            if (!ant.Active || ant.Burning || ant.X - game.CombatLeft is < 8 or >= StandardWidth - 8 ||
+                ant.CentreY - game.CameraY is < 8 or >= Height - 8) continue;
+            int dx = ant.X - x, dy = ant.CentreY - y;
+            float range = MathF.Sqrt(dx * dx + dy * dy);
+            if (range > 325 || !game.ClearPath(x, y, ant.X, ant.CentreY)) continue;
+            if (range < 78) nearby++;
+            // Prefer a clear threat in our lane and finish a burst before switching targets.
+            float score = range + Math.Abs(dy) * 0.35f;
+            if (ant == m_target) score -= 54;
+            if (ant.Health <= PlasmaBolt.Damage) score -= 32;
+            if (range < 70) score -= 80;
+            if (score >= bestScore) continue;
+            bestScore = score;
+            best = ant;
+        }
+        return best;
+    }
+
+    private static Vector2? ChooseTurret(Factory game, int x, int y)
+    {
+        Vector2? target = null;
+        int best = 325 * 325;
+        foreach (var gun in game.Devices.Turrets)
+        {
+            if (!gun.Active || gun.TargetX - game.CombatLeft is < 8 or >= StandardWidth - 8 ||
+                gun.TargetY - game.CameraY is < 8 or >= Height - 8) continue;
+            int dx = gun.TargetX - x, dy = gun.TargetY - y;
+            int distance = dx * dx + dy * dy;
+            if (distance >= best || !game.ClearPath(x, y, gun.TargetX, gun.TargetY)) continue;
+            best = distance;
+            target = new Vector2(gun.TargetX, gun.TargetY);
+        }
+        return target;
+    }
+
+    private void AimAt(Factory game, Ant ant, Vector2? fixture, int x, int y)
+    {
+        var origin = new Vector2(x, y);
+        var point = fixture ?? origin + new Vector2(game.Facing * 126, 0);
+        if (ant != null)
+        {
+            point = new Vector2(ant.X, ant.CentreY);
+            var velocity = ant == m_target ? point - m_previous : Vector2.Zero;
+            m_previous = point;
+            float travel = Math.Max(0, Vector2.Distance(origin, point) - 30) / PlasmaBolt.Speed;
+            var lead = point + Vector2.Clamp(velocity * travel, new Vector2(-36, -28), new Vector2(36, 28));
+            if (game.ClearPath(x, y, (int)lead.X, (int)lead.Y)) point = lead;
+            // Land short of the ant so the fire skips through the group along the floor.
+            if (game.Weapons.Selected == PickupKind.Firebombs && ant.Grounded && Math.Abs(ant.Y - game.Y) < 10)
+                point.Y = ant.Y + 12;
+        }
+
+        if (game.Weapons.Selected == PickupKind.Grenades && (ant != null || fixture != null))
+        {
+            float ticks = Math.Max(0, Vector2.Distance(point, origin) - 30) / 10;
+            point.Y -= 0.125f * ticks * ticks;
+        }
+
+        // Sweep the crosshair between threats. Snap back into view after a transfer.
+        if (game.Tick == 0 || Vector2.DistanceSquared(m_aim, origin) > StandardWidth * StandardWidth)
+            m_aim = point;
+        var delta = point - m_aim;
+        float speed = ant == null ? 12 : 32;
+        m_aim += delta * Math.Min(1, speed / Math.Max(1, delta.Length()));
+        int left = (int)game.CombatLeft;
+        Aim = (Math.Clamp((int)m_aim.X - left, 8, StandardWidth - 9) + left - (int)game.Camera,
+               Math.Clamp((int)m_aim.Y - (int)game.CameraY, 8, Height - 9));
+        Fire = (ant != null || fixture != null) && Vector2.DistanceSquared(point, m_aim) < 12 * 12;
+    }
+
+    private void SeekHeart(Factory game, int x, int y)
+    {
+        int reach = 115;
+        foreach (var item in game.Devices.Pickups)
+        {
+            if (!item.IsHeart || !item.Available || Math.Abs(item.CentreY - y) > 24) continue;
+            int distance = Math.Abs(item.X - x);
+            if (distance >= reach || !game.ClearPath(x, y, item.X, item.CentreY)) continue;
+            // Don't chase a heart across a shaft.
+            int direction = Math.Sign(item.X - x);
+            int step = 0;
+            while (step < distance && Map.Solid(x + step * direction, y + 34)) step += 6;
+            if (step < distance) continue;
+            reach = distance;
+            Move = direction;
+        }
+    }
+
+    private bool IncomingShot(Factory game, int x, int y)
+    {
+        foreach (var shot in game.EnemyShots)
+        {
+            var relative = shot.Velocity - new Vector2(Move * (float)RunSpeed, 0);
+            var offset = new Vector2(x - shot.X, y - shot.Y);
+            float time = Vector2.Dot(offset, relative) / relative.LengthSquared();
+            if (time is > 0 and < 15 && Vector2.DistanceSquared(offset, relative * time) < 32 * 32)
+                return true;
+        }
+        return false;
+    }
+}

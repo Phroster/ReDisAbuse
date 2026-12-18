@@ -1,0 +1,10 @@
+bin/
+obj/
+.idea/
+.vs/
+*.user
+Local.props
+dist/
+__pycache__/
+*.mp4
+*.bgra*

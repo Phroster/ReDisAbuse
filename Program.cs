@@ -1,0 +1,68 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using DTC.Core.Gaming;
+
+namespace Disabuse;
+
+internal sealed class Program : Application
+{
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        if (args.Contains("--check"))
+        {
+            PlayCheck.Run(args.FirstOrDefault(arg => !arg.StartsWith("--")), args.Contains("--autoplay"),
+                Cheats.From(args));
+            return;
+        }
+        AppBuilder.Configure<Program>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var mode = desktop.Args?.FirstOrDefault(arg => arg.StartsWith("--fire=")) switch
+            {
+                "--fire=sprites" => FloorFireMode.Sprites,
+                "--fire=hybrid" => FloorFireMode.Hybrid,
+                _ => FloorFireMode.Simulation
+            };
+            string savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Disabuse", "level01.sav");
+            var game = new Factory(desktop.Args?.Contains("--mute") != true, fireMode: mode, autoPlay: true,
+                cheats: Cheats.From(desktop.Args ?? []), savePath: savePath);
+            game.ShowTitle();
+            using var icon = typeof(Program).Assembly.GetManifestResourceStream("Disabuse.Assets.Disabuse.ico");
+            var window = new PixelGameWindow(game, Factory.Width, Factory.Height, 2,
+                crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount)
+            {
+                Title = "Disabuse  /  Level 1",
+                Icon = new WindowIcon(icon)
+            };
+            desktop.MainWindow = window;
+            window.PointerPressed += Aim;
+            window.PointerMoved += Aim;
+            window.PointerReleased += Aim;
+            window.PointerWheelChanged += (_, e) => game.ScrollWeapons(e.Delta.Y);
+            window.PointerCaptureLost += (_, _) => game.ReleasePointer();
+            var hidden = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.None);
+            if (window.Content is Control display) display.Cursor = hidden;
+            window.Closed += (_, _) => hidden.Dispose();
+
+            void Aim(object sender, Avalonia.Input.PointerEventArgs e)
+            {
+                var point = e.GetCurrentPoint(window);
+                var size = window.ClientSize;
+                double scale = Math.Min(size.Width / Factory.Width, size.Height / Factory.Height);
+                if (scale <= 0) return;
+                int x = (int)((point.Position.X - size.Width / 2) / scale + Factory.Width / 2);
+                int y = (int)((point.Position.Y - size.Height / 2) / scale + Factory.Height / 2);
+                game.Pointer(x, y, point.Properties.IsLeftButtonPressed, point.Properties.IsRightButtonPressed,
+                    e is Avalonia.Input.PointerPressedEventArgs);
+            }
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}

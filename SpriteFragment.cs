@@ -1,0 +1,70 @@
+namespace Disabuse;
+
+/// <summary>
+/// Cut the visible pixels of the impact frame into roughly equal masses.
+/// The lit and unlit versions use the same cut so cooling fragments stay aligned.
+/// </summary>
+internal sealed class SpriteFragment
+{
+    // Count original pixels before doubling. This gives two pieces per limb
+    // and four for the much larger body.
+    private const int MaxPixels = 42;
+    public int OffsetX { get; }
+    public int OffsetY { get; }
+    public Sprite[] Frames { get; }
+    public Sprite[] Effect { get; }
+
+    private SpriteFragment(Sprite source, Sprite effect, (int X, int Y)[] cells)
+    {
+        int left = cells.Min(p => p.X), top = cells.Min(p => p.Y);
+        int width = cells.Max(p => p.X) - left + 2, height = cells.Max(p => p.Y) - top + 2;
+        OffsetX = left + (width - source.Width) / 2;
+        OffsetY = top + height - source.Height;
+
+        Sprite[] Cut(Sprite image)
+        {
+            var pixels = new int[width * height];
+            foreach (var (x, y) in cells)
+            {
+                int colour = image.Pixel(x * image.Width / source.Width, y * image.Height / source.Height);
+                if (colour == 0) colour = source.Pixel(x, y);
+                int i = (y - top) * width + x - left;
+                pixels[i] = pixels[i + 1] = pixels[i + width] = pixels[i + width + 1] = colour;
+            }
+            return Sprite.QuarterTurns(width, height, pixels);
+        }
+
+        Frames = Cut(source);
+        if (effect != null) Effect = Cut(effect);
+    }
+
+    public static List<SpriteFragment> Split(Sprite source, Sprite effect)
+    {
+        var pixels = new List<(int X, int Y)>();
+        for (int y = 0; y < source.Height; y += 2)
+        for (int x = 0; x < source.Width; x += 2)
+            if (source.Opaque(x, y)) pixels.Add((x, y));
+
+        var pieces = new List<SpriteFragment>();
+        void Divide((int X, int Y)[] cells)
+        {
+            if (cells.Length <= MaxPixels)
+            {
+                pieces.Add(new SpriteFragment(source, effect, cells));
+                return;
+            }
+
+            int width = cells.Max(p => p.X) - cells.Min(p => p.X);
+            int height = cells.Max(p => p.Y) - cells.Min(p => p.Y);
+            // Slightly oblique cuts avoid straight vertical and horizontal seams.
+            int Order((int X, int Y) p) => width >= height ? 5 * p.X + p.Y : 5 * p.Y - p.X;
+            Array.Sort(cells, (a, b) => Order(a).CompareTo(Order(b)));
+            int middle = cells.Length / 2;
+            Divide(cells[..middle]);
+            Divide(cells[middle..]);
+        }
+
+        Divide(pixels.ToArray());
+        return pieces;
+    }
+}
