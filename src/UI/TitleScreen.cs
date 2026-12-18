@@ -18,8 +18,12 @@ internal sealed class TitleScreen
     private readonly int m_offset;
     private int m_age;
 
-    public TitleScreen()
+    public StartMenu Menu { get; }
+    private readonly PixelSurface m_frame = new(Width, Height);
+
+    public TitleScreen(Difficulty selection)
     {
+        Menu = new StartMenu(selection);
         using var stream = typeof(TitleScreen).Assembly.GetManifestResourceStream("Disabuse.Title.png");
         using var art = SKBitmap.Decode(stream);
         using var bitmap = new SKBitmap(Width, Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
@@ -61,18 +65,64 @@ internal sealed class TitleScreen
         }
     }
 
+    private const int TitleFade = 45, MenuStart = TitleFade + 2 * 60, MenuFade = 30;
     private const int GlitchLead = 9;
     private int GlitchPhase => m_age - (m_age < 280 ? 139 : 357);
 
     public bool Advance(Factory game)
     {
-        m_age++;
+        m_age = (m_age + 1) % 480;
         if (GlitchPhase == -GlitchLead)
             game.Play("glitch", 0.55f, game.Camera + Width * 0.30);
-        return m_age >= 480;
+        return m_age == 0 && !Menu.Active;
+    }
+
+    public bool Pointer(int x, int y, bool click)
+    {
+        // A click during the title reveal should never press an invisible button.
+        if (click && !Menu.Active && m_age <= MenuStart)
+        {
+            Menu.Activate();
+            click = false;
+        }
+        return Menu.Pointer(x, y, click);
     }
 
     public void Draw(Span<int> frame)
+    {
+        // Input skips the opening sequence, including on return from the demo.
+        if (Menu.Active || m_age >= MenuStart + MenuFade)
+        {
+            DrawArt(m_frame.Pixels);
+            Menu.Draw(m_frame);
+            m_frame.Pixels.CopyTo(frame);
+            return;
+        }
+
+        DrawArt(frame);
+        if (m_age < TitleFade)
+        {
+            int alpha = Fade(m_age, TitleFade);
+            for (int i = 0; i < Width * Height; i++)
+                frame[i] = PixelSurface.Blend(0, frame[i], alpha);
+        }
+        else if (m_age > MenuStart)
+        {
+            frame[..m_frame.Pixels.Length].CopyTo(m_frame.Pixels);
+            Menu.Draw(m_frame);
+            int alpha = Fade(m_age - MenuStart, MenuFade);
+            for (int i = 0; i < Width * Height; i++)
+                frame[i] = PixelSurface.Blend(frame[i], m_frame.Pixels[i], alpha);
+        }
+    }
+
+    private static int Fade(int age, int duration)
+    {
+        float t = age / (float)duration;
+        return (int)MathF.Round(255 * t * t * (3 - 2 * t));
+    }
+
+    private void DrawArt(Span<int> frame)
     {
         m_background.CopyTo(frame);
         Lamps(frame, 434, 0);

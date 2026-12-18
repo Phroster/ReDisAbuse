@@ -40,6 +40,10 @@ internal sealed class Factory : IGameSession
     private double m_endTime;
     private LevelReport m_report;
     private TitleScreen m_title;
+    private Difficulty m_preferred;
+    private int m_halfDamage;
+    public Difficulty Difficulty { get; private set; }
+    public bool OnTitle => m_title != null;
     private const double ReportMeltSeconds = 70.0 / 60;
     private const double DeathMeltSeconds = ReportMeltSeconds / 1.5;
     private ColumnMelt m_melt;
@@ -133,6 +137,8 @@ internal sealed class Factory : IGameSession
         m_fireMode = fireMode;
         m_fixedSeed = seed;
         m_savePath = savePath;
+        m_preferred = DifficultySettings.Read(savePath);
+        Difficulty = m_preferred;
         // Reuse the predicates across ticks, including after a checkpoint restore.
         m_dustExpired = p => Tick - p.Tick >= LandingDust.Lifetime;
         m_smokeExpired = p => Tick - p.Tick >= p.Lifetime;
@@ -166,7 +172,21 @@ internal sealed class Factory : IGameSession
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
     public void SetGamepadKey(Key key, bool down) => KeyChange(m_pad, key, down);
-    public void ShowTitle() => m_title = new TitleScreen();
+    public void ShowTitle() => m_title = new TitleScreen(m_preferred);
+
+    private void OpenMenu()
+    {
+        Restart(autoPlay: true);
+        ShowTitle();
+        m_title.Menu.Activate();
+    }
+
+    private void StartGame()
+    {
+        Difficulty = m_preferred = m_title.Menu.Selected;
+        DifficultySettings.Write(m_savePath, Difficulty);
+        Restart();
+    }
 
     private void KeyChange(HashSet<Key> source, Key key, bool down)
     {
@@ -177,25 +197,30 @@ internal sealed class Factory : IGameSession
             return;
         }
         if (!source.Add(key)) return;
-        m_title = null;
         if (key == Key.Escape)
         {
-            if (!AutoPlaying) Restart(autoPlay: true);
+            if (OnTitle) m_title = null;
+            else if (!AutoPlaying) Restart(autoPlay: true);
             source.Add(key);
             return;
         }
         if (key == Key.F9 || key == Key.Enter && Death != null && !AutoPlaying && CanRestore)
         {
             if (Revival is not { Rebuilding: true }) Restore();
+            if (OnTitle)
+            {
+                m_title.Menu.Activate();
+                m_title.Menu.Message = StationMessage;
+            }
             source.Add(key);
             return;
         }
-        if (AutoPlaying)
+        if (OnTitle || AutoPlaying)
         {
-            Restart();
-            // Held movement still works, but a repeated key mustn't pause or restart the new game.
+            if (!OnTitle) OpenMenu();
+            else if (m_title.Menu.KeyDown(key)) StartGame();
             source.Add(key);
-            if (key != Key.I) return;
+            return;
         }
         if (key == Key.R || (Ended && key == Key.Enter))
         {
@@ -262,11 +287,16 @@ internal sealed class Factory : IGameSession
 
     public void Pointer(int x, int y, bool down, bool rightDown, bool pressed)
     {
-        if (AutoPlaying)
+        if (OnTitle || AutoPlaying)
         {
-            if (!pressed) return;
-            Restart();
-            down = rightDown = false;
+            if (!OnTitle)
+            {
+                if (!pressed) return;
+                OpenMenu();
+                pressed = false;
+            }
+            if (m_title.Pointer(x, y, down && pressed)) StartGame();
+            return;
         }
         if (down && pressed && !m_mouseDown && !Paused && !Ended && Revival is not { Rebuilding: true })
             m_fireRequested = true;
@@ -314,6 +344,9 @@ internal sealed class Factory : IGameSession
         Breathing.Stop();
         SpeedMotor.Stop();
         m_audio?.SetPaused(false);
+        if (autoPlay) Difficulty = Difficulty.Normal;
+        else if (save != null) Difficulty = save.Difficulty;
+        m_halfDamage = 0;
         m_auto = autoPlay ? new AutoPlayer() : null;
         m_invincible = m_cheats.Invincible;
         m_endTime = 0;
@@ -627,7 +660,11 @@ internal sealed class Factory : IGameSession
         {
             if (pickup.IsHeart && Health == MaxHealth) continue;
             if (!pickup.TryCollect(this)) continue;
-            if (pickup.IsHeart) Health = Math.Min(MaxHealth, Health + pickup.Amount);
+            if (pickup.IsHeart)
+            {
+                Health = Math.Min(MaxHealth, Health + pickup.Amount);
+                if (Health == MaxHealth) m_halfDamage = 0;
+            }
             else if (pickup.Kind == PickupKind.Speed) HasSpeed = true;
             else Weapons.Collect(pickup.Kind, pickup.Amount, !AutoPlaying);
         }
@@ -664,10 +701,15 @@ internal sealed class Factory : IGameSession
         m_nextTurretSound = Tick + 4;
     }
 
+    public int ShotDelay(int ticks) => Difficulty == Difficulty.Hard ? Math.Max(1, ticks * 3 / 4) : ticks;
+
     public void HurtPlayer(int damage = 25, DeathKind kind = DeathKind.Normal)
     {
         if (m_invincible || Hit > 0 || Ended || InTransit || Revival != null) return;
-        Health = Math.Max(0, Health - damage);
+        // Carry half a hit point so two 5 HP shots cost exactly 5, 10 or 15 HP.
+        int halves = damage * (Difficulty switch { Difficulty.Easy => 1, Difficulty.Hard => 3, _ => 2 }) + m_halfDamage;
+        m_halfDamage = halves % 2;
+        Health = Math.Max(0, Health - halves / 2);
         if (Health == 0)
         {
             m_speed = 0;

@@ -111,6 +111,7 @@ internal sealed class Foundry
         }
 
         Lighting.Apply(frame, game, m_occlusion);
+        if (game.Difficulty == Difficulty.Easy) game.Devices.Terrain.DrawHints(frame, x, y, game.Tick);
         foreach (var fan in Fans) fan.DrawLight(frame, game.Devices.Terrain, x, y, game.Tick);
         foreach (var field in game.Devices.Fields) field.Draw(frame, x, y, game.Tick);
         foreach (var portal in game.Devices.Portals)

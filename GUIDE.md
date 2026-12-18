@@ -2,19 +2,25 @@
 
 ## Getting started
 
-The animated title plays for eight seconds before the live demo starts. **Click or press a gameplay key at any time to start your own game from the beginning.** Moving the mouse or scrolling the wheel leaves the demo running. The computer knows the route through the factory and reacts to the ants as they appear.
+Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Press Enter or Space, or click **Start Game**. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
+
+- **Easy** halves incoming damage. A brief glint helps you spot panels you can shoot open.
+- **Normal** keeps the original balance and is the default.
+- **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
+
+Leave the title alone for eight seconds to watch the live demo on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
 
 Head left from the starting ledge to get down into the factory. Press Down near switches and in front of teleporters and the exit. On a lift, press Down to descend and Up to ride back.
 
 Stand by a hand scanner and press **Down** or **S** to save. All three stations share one checkpoint. Listen for the two confirmation notes and look for **SAVED**. The demo leaves your save alone.
 
-After a death the scanner rebuilds you automatically, with the health, ammunition and level progress you had when you saved. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
+After a death the scanner rebuilds you automatically, with 100 HP, your saved ammunition, level progress and difficulty. Older saves load on Normal. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
 
 **Esc** returns to the demo. **F9** loads your last checkpoint, even after closing and reopening the game. The file is stored in the local application data folder under `Disabuse/level01.sav`.
 
 ## Health and weapons
 
-You start with 100 HP. Ant and turret shots cost 5 HP each, with half a second of protection after a hit. Each red heart restores up to 10 HP. At full health you can leave it for the return trip. At 25 HP or less, you'll hear heavy breathing inside the helmet and the occasional crackle from the suit.
+You start with 100 HP. On Normal, ant and turret shots cost 5 HP each, with half a second of protection after a hit. Each red heart restores up to 10 HP. At full health you can leave it for the return trip. At 25 HP or less, you'll hear heavy breathing inside the helmet and the occasional crackle from the suit.
 
 The plasma gun fires three shots a second when empty and five with ammo. Small and large packs give you 5 and 20 rounds respectively.
 

@@ -90,7 +90,7 @@ internal sealed class Turret
 
         int step = m_forward ? m_mount.AngleStep : -m_mount.AngleStep;
         m_angle = Math.Clamp(m_angle + step, m_mount.StartAngle, m_mount.EndAngle);
-        m_timer = NextDelay(game.Tick, Period / 4);
+        m_timer = game.ShotDelay(NextDelay(game.Tick, Period / 4));
         if (m_angle == m_mount.StartAngle) m_forward = true;
         else if (m_angle == m_mount.EndAngle) m_forward = false;
 

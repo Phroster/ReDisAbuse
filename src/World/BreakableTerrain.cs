@@ -21,6 +21,9 @@ internal sealed class BreakableTerrain
     private readonly List<FloorFire> m_fires = [];
     private readonly int[] m_gateTicks = new int[Map.Objects.Length + 1];
     private readonly Dictionary<int, int> m_warnings = [];
+    private BreakableSection m_hint;
+    private int m_hintX, m_hintY;
+    private const int HintPeriod = 150;
     private int m_lastBlast = -60;
     private readonly FloorFireMode m_mode;
 
@@ -132,6 +135,8 @@ internal sealed class BreakableTerrain
 
     public void Update(Factory game)
     {
+        if (game.Difficulty == Difficulty.Easy && game.Tick % HintPeriod == 60)
+            PickHint(game);
         foreach (var trap in m_traps) trap.Update(game, SignalAge(trap.Trigger, game));
         bool firstPiece = true;
         foreach (var piece in m_sections)
@@ -193,6 +198,52 @@ internal sealed class BreakableTerrain
             occlusion.AddFixture(sprite, piece.Left, piece.Top);
             sprite.Draw(frame, piece.Left - x, piece.Top - y, piece.Flip);
         }
+    }
+
+    // Catch one metal edge at a time, even on a wall built from many panels.
+    private void PickHint(Factory game)
+    {
+        m_hint = null;
+        double nearest = double.MaxValue;
+        foreach (var piece in m_sections)
+        {
+            if (piece.Broken || piece.Trigger != null || piece.BreakAt != int.MaxValue) continue;
+            double x = piece.CentreX - game.Camera, y = piece.CentreY - game.CameraY;
+            if (x < 0 || x >= Factory.Width || y < 0 || y >= Factory.Height) continue;
+            double distance = Math.Abs(piece.CentreX - game.X) + Math.Abs(piece.CentreY - (game.Y - 30));
+            if (distance >= nearest) continue;
+            m_hint = piece;
+            nearest = distance;
+        }
+        if (m_hint == null) return;
+
+        // Use a bright texel in the actual wall art and hold it through the pulse.
+        var sprite = m_hint.Image;
+        int best = 0;
+        for (int y = 4; y < sprite.Height - 4; y += 2)
+        for (int x = 4; x < sprite.Width - 4; x += 2)
+        {
+            int pixel = sprite.Pixel(x, y);
+            if (pixel == 0) continue;
+            int score = (pixel >> 8 & 255) + (int)(60 * ParticleNoise.RandomUnit(game.Tick + y * sprite.Width + x));
+            if (score <= best) continue;
+            best = score;
+            m_hintX = m_hint.Left + (m_hint.Flip ? sprite.Width - 2 - x : x);
+            m_hintY = m_hint.Top + y;
+        }
+        if (best == 0) m_hint = null;
+    }
+
+    public void DrawHints(PixelSurface frame, int x, int y, int tick)
+    {
+        int age = tick % HintPeriod - 60;
+        if (age is < 0 or >= 22 || m_hint == null || m_hint.Broken || m_hint.BreakAt != int.MaxValue) return;
+        float pulse = age < 6 ? age / 6f : (22 - age) / 16f;
+        pulse *= pulse;
+        int u = m_hintX - x, v = m_hintY - y;
+        frame.Glow(u, v, 12, 8, 0x9bcfff, (byte)(54 * pulse));
+        frame.Glow(u, v, 2 + (int)(8 * pulse), 2, 0xc6edff, (byte)(154 * pulse));
+        frame.Glow(u, v, 2, 2 + (int)(4 * pulse), 0xf4ffff, (byte)(125 * pulse));
     }
 
     public void AddLights(int tick, Action<LightSource> add)

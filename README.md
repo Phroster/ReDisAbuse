@@ -88,7 +88,9 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 [Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Level 1 guide and secrets](GUIDE.md)
 
-**Click or press a gameplay key to start.** Leave the title screen alone for eight seconds and the demo takes over. You can start your own run at any point. Head left off the starting ledge to get into the factory.
+**Choose a difficulty with Left / Right or click the arrows.** Press Enter or Space, or click **Start Game**. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+
+Easy halves incoming damage and gives breakable walls a brief glint. Normal keeps the original balance. On Hard you take 50% more damage and enemies fire more often. The game remembers your last choice.
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -112,7 +114,6 @@ Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save.
 
 ## What's next?
 
-- **Difficulty selection.** On Easy, I'd like to give breakable walls a momentary glint. Just enough to make you wonder what's behind them.
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)

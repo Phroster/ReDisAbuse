@@ -9,7 +9,8 @@ namespace Disabuse;
 /// </summary>
 internal sealed class Checkpoint
 {
-    private const int Version = 2;
+    private const int Version = 3;
+    public Difficulty Difficulty { get; }
     public int Seed { get; }
     public Random Random { get; }
     public MapDevices Devices { get; }
@@ -26,6 +27,8 @@ internal sealed class Checkpoint
     {
         int version = reader.ReadInt32();
         if (version is < 1 or > Version) throw new InvalidDataException();
+        Difficulty = version >= 3 ? (Difficulty)reader.ReadByte() : Difficulty.Normal;
+        if (!Enum.IsDefined(Difficulty)) throw new InvalidDataException();
         Seed = reader.ReadInt32();
         Random = new Random(Seed);
         Tick = reader.ReadInt32();
@@ -63,6 +66,7 @@ internal sealed class Checkpoint
         using var data = new MemoryStream();
         using var writer = new BinaryWriter(data);
         writer.Write(Version);
+        writer.Write((byte)game.Difficulty);
         writer.Write(game.Seed);
         writer.Write(game.Tick);
         writer.Write(station.Id);

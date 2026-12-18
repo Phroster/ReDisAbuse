@@ -350,13 +350,13 @@ internal sealed class Ant
                 if (m_age == (FiringFromCeiling ? 6 : AimTicks) &&
                     (Facing * dx <= 0 || range > AttackRange || Math.Abs(dy) >= 200 || !game.TryFireAntShot(this)))
                 {
-                    m_recovery = m_random.Next(42, 78);
+                    m_recovery = game.ShotDelay(m_random.Next(42, 78));
                     Begin(FiringFromCeiling ? Action.Crawling : Action.Waiting);
                     break;
                 }
                 if (m_age >= (FiringFromCeiling ? 18 : AimTicks))
                 {
-                    m_recovery = m_random.Next(42, 78);
+                    m_recovery = game.ShotDelay(m_random.Next(42, 78));
                     Begin(FiringFromCeiling ? Action.Crawling : Action.Firing);
                 }
                 break;

@@ -12,6 +12,7 @@ internal static class PlayCheck
     public static void Run(string path, bool autoPlay, Cheats cheats)
     {
         CheckMirroredCrop();
+        CheckDifficulty();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
@@ -102,12 +103,67 @@ internal static class PlayCheck
         if (game.Ended || game.Melting || !game.AutoPlaying)
             throw new InvalidOperationException("The level report did not return to the demo.");
         Tap(Key.R);
-        if (game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
+        if (!game.OnTitle) throw new InvalidOperationException("Demo did not return to the menu.");
+        Tap(Key.Enter);
+        if (game.AutoPlaying || game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
             game.Grenades != initialAmmo || game.Rockets != initialAmmo || game.Firebombs != initialAmmo ||
             game.Smoke.Count != 0 || game.EnemyShots.Count != 0 || game.Devices.Turrets.Any(gun => gun.Active) ||
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    private static void CheckDifficulty()
+    {
+        using var game = new Factory(false, seed: 0, autoPlay: true);
+        void Tap(Key key)
+        {
+            game.SetKey(key, true);
+            game.SetKey(key, false);
+        }
+
+        void Wait(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) game.Update(1.0 / 60);
+        }
+
+        game.ShowTitle();
+        var pixels = new int[Factory.Width * Factory.Height];
+        game.CopyFrame(pixels);
+        if (pixels.Any(p => (p & 0xffffff) != 0)) throw new InvalidOperationException("Title should start black.");
+        Wait(60);
+        game.CopyFrame(pixels);
+        int start = Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47);
+        if (start >= 0 || pixels.All(p => (p & 0xffffff) == 0))
+            throw new InvalidOperationException("Expected the title alone before the menu.");
+        Wait(150);
+        game.CopyFrame(pixels);
+        if (Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47) < 0)
+            throw new InvalidOperationException("Missing Start Game after fade.");
+        Wait(269);
+        if (!game.OnTitle) throw new InvalidOperationException("Early demo.");
+        Wait(1);
+        if (game.OnTitle || !game.AutoPlaying || game.Difficulty != Difficulty.Normal)
+            throw new InvalidOperationException("Idle title did not start a Normal demo.");
+
+        foreach (var (setting, damage) in new[] { (Difficulty.Normal, 10), (Difficulty.Easy, 5), (Difficulty.Hard, 15) })
+        {
+            if (!game.AutoPlaying) Tap(Key.Escape);
+            Tap(Key.Space);
+            if (setting != Difficulty.Normal) Tap(Key.Left);
+            Wait(481);
+            if (!game.OnTitle) throw new InvalidOperationException("Demo interrupted difficulty selection.");
+            Tap(Key.Enter);
+            if (game.OnTitle || game.AutoPlaying || game.Difficulty != setting || game.Health != Factory.MaxHealth)
+                throw new InvalidOperationException($"Failed to start on {setting}.");
+            game.HurtPlayer(5);
+            Wait(Factory.HitTicks);
+            game.HurtPlayer(5);
+            if (game.Health != Factory.MaxHealth - damage)
+                throw new InvalidOperationException($"Wrong damage on {setting}.");
+            Tap(Key.R);
+            if (game.Difficulty != setting) throw new InvalidOperationException("Restart changed difficulty.");
+        }
     }
 
     // Detached ant limbs leave a cropped, sometimes off-centre body.
