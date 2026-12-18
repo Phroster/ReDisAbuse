@@ -14,8 +14,16 @@ internal static class PlayCheck
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
-        using var output = path == null ? null : File.Create(path);
-        if (output != null) File.WriteAllText(path + ".size", $"{Factory.Width * 2} {Factory.Height * 2}");
+        bool stream = path != null && Environment.GetCommandLineArgs().Contains("--stream");
+        using var output = path == null ? null : stream ? Console.OpenStandardOutput() : File.Create(path);
+        string size = $"{Factory.Width * 2} {Factory.Height * 2}";
+        if (stream)
+        {
+            // The encoder reads one size line followed by raw BGRA frames.
+            Console.WriteLine(size);
+            Console.SetOut(Console.Error);
+        }
+        else if (output != null) File.WriteAllText(path + ".size", size);
         var frame = new int[Factory.Width * Factory.Height];
         using var cues = path == null ? null : File.CreateText(path + ".cues");
         int shots = 0, firebombs = 0, fields = 0, recordingTick = 0;
@@ -53,7 +61,7 @@ internal static class PlayCheck
                 game.X < game.Camera || game.X - game.Camera >= Factory.Width ||
                 game.Y - game.CameraY is < 48 or >= Factory.Height)
                 throw new InvalidOperationException($"Player outside the playable area on tick {game.Tick}.");
-            if (output != null && recordingTick % 2 == 0)
+            if (output != null && (stream || recordingTick % 2 == 0))
             {
                 game.CopyFrame(frame);
                 crt.Draw(frame, filtered);
@@ -64,7 +72,7 @@ internal static class PlayCheck
         if (autoPlay)
         {
             // Let the same controller as the live demo handle combat and movement.
-            for (int i = 0; i < 150 * 60 && !game.Ended; i++) Advance();
+            for (int i = 0; i < 240 * 60 && !game.Ended; i++) Advance();
         }
         else
             CheckRoute(game, Tap, Advance, initialAmmo);
@@ -89,6 +97,7 @@ internal static class PlayCheck
         if (cheats.Invincible && game.Health != Factory.MaxHealth)
             throw new InvalidOperationException("Lost health with IDDQD enabled.");
         for (int i = 0; i < 15 * 60 && (game.Won || game.Melting); i++) Advance();
+        if (stream) File.WriteAllText(path + ".frames", recordingTick.ToString());
         if (game.Ended || game.Melting || !game.AutoPlaying)
             throw new InvalidOperationException("The level report did not return to the demo.");
         Tap(Key.R);
@@ -179,7 +188,26 @@ internal static class PlayCheck
         Walk(4680, 3290, true);
         if (game.Devices.Turrets.Count(gun => gun.Active) != 9)
             throw new InvalidOperationException("Expected nine turrets in the room with the hearts.");
-        Walk(2940, 2090, true);
+        // Land on a live gun and shoot a single opening above the exit pad.
+        var floorGun = game.Devices.Turrets.Single(gun => gun.X == 2910 && gun.Y == 2052);
+        Walk(floorGun.X, floorGun.Y - 30);
+        if (!floorGun.Blocks((int)game.X, (int)game.Y + 1))
+            throw new InvalidOperationException("Fell through the live turret bank.");
+        int changes = 0;
+        while (game.Weapons.Selected != PickupKind.Bullets && changes < Weapons.Slots.Length)
+        {
+            tap(Key.OemComma);
+            changes++;
+        }
+        for (int i = 0; i < 120 && floorGun.Health > 0; i++)
+        {
+            game.Pointer(floorGun.X - (int)game.Camera, floorGun.Y - (int)game.CameraY, true, false, i == 0);
+            advance();
+        }
+        game.ReleasePointer();
+        for (int i = 0; i < changes; i++) tap(Key.OemPeriod);
+        if (floorGun.Health > 0) throw new InvalidOperationException("Couldn't shoot out the turret underfoot.");
+        Walk(floorGun.X, 2090, true);
         Walk(4320, 1140, true);
         game.SetKey(Key.LeftCtrl, true);
         Walk(game.Devices.Exit.X, game.Devices.Exit.Y - 12, true);

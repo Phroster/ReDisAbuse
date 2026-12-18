@@ -77,6 +77,9 @@ internal sealed class Turret
         if (!enabled || m_open <= Opening.Length)
         {
             if (!enabled && m_open == 0) return null;
+            // Don't expand the housing through someone standing on the folded gun.
+            if (enabled && m_open == Opening.Length && OverlapsPlayer((int)game.X, (int)game.Y, true))
+                return null;
             m_open += enabled ? 1 : -1;
             m_timer = m_open <= Opening.Length ? FrameTicks : NextDelay(game.Tick, Period / 2);
             // The first downward sweep starts at its lower limit.
@@ -105,6 +108,25 @@ internal sealed class Turret
     {
         double noise = ParticleNoise.RandomUnit(m_mount.Id * 7919 + tick);
         return Period - variation + (int)(noise * (variation * 2 + 1));
+    }
+
+    public bool Blocks(int x, int feet) => Health > 0 && OverlapsPlayer(x, feet, m_open > Opening.Length);
+
+    private bool OverlapsPlayer(int x, int feet, bool extended)
+    {
+        // Match LevelMap.Fits, with the gun centre as the origin.
+        int left = x - X - 8, right = x - X + 8;
+        int top = feet - Y - 48, bottom = feet - Y - 1;
+        if (!extended)
+            return right >= -26 && left <= 26 && bottom >= -20 && top <= 20;
+        if (right < -36 || left > 36 || bottom < -30 || top > 30) return false;
+
+        // All 24 aiming frames share the same octagonal housing. Test its four
+        // bevels against the nearest corners of the player, ignoring barrel rotation.
+        return (bottom + 30) * 26 >= (-10 - right) * 24 &&
+               (bottom + 30) * 24 >= (left - 12) * 22 &&
+               (30 - top) * 24 >= (-12 - right) * 20 &&
+               (30 - top) * 24 >= (left - 12) * 16;
     }
 
     public bool Contains(int x, int y)

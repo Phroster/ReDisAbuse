@@ -17,6 +17,8 @@ internal sealed class LevelLighting
     private readonly Vector3[] m_blocked = new Vector3[Columns * Rows];
     private readonly float[] m_wallShadow = new float[Columns * Rows];
     private readonly List<LightSource> m_visible = new(32);
+    private readonly List<LightSource> m_pending = new(16);
+    private readonly Action<LightSource> m_queueLight;
     private readonly LevelMap m_map;
     private readonly LightSource[] m_fixed;
     private readonly EmergencyLights m_emergency;
@@ -32,6 +34,7 @@ internal sealed class LevelLighting
     public LevelLighting(LevelMap map)
     {
         m_map = map;
+        m_queueLight = m_pending.Add;
         m_emergency = new EmergencyLights(map);
         m_ambient = new Vector3(0.24f, 0.31f, 0.46f) * (map.Ambient / 63f);
         var lamps = new List<LightSource>();
@@ -105,7 +108,8 @@ internal sealed class LevelLighting
         Array.Clear(m_wallShadow);
         Array.Clear(m_blocked);
         m_visible.Clear();
-        m_emergency.Update(game, Add);
+        m_emergency.Update(game, m_queueLight);
+        AddPending();
         // A lamp behind a secret wall only lights the room once exposed.
         foreach (var light in m_fixed)
             if (!game.Devices.Terrain.Contains(light.X, light.Y)) Add(light);
@@ -136,10 +140,12 @@ internal sealed class LevelLighting
         foreach (var shot in game.Explosives) Add(shot.Light);
         foreach (var ant in game.Ants)
             if (ant.Burning) Add(ant.FireLight);
-        foreach (var field in game.Fires) field.AddLights(Add);
+        foreach (var field in game.Fires) field.AddLights(m_queueLight);
+        AddPending();
         foreach (var bolt in game.EnemyShots) Add(bolt.Light);
-        game.Death?.AddLights(Add);
-        game.Devices.Terrain.AddLights(game.Tick, Add);
+        game.Death?.AddLights(m_queueLight);
+        game.Devices.Terrain.AddLights(game.Tick, m_queueLight);
+        AddPending();
         var flash = game.Flash;
         if (game.Tick - flash.Tick < 5)
             Add(new LightSource(flash.X, flash.Y, 100, 94, PlasmaBolt.LightColour * (1 - (game.Tick - flash.Tick) / 5f),
@@ -260,6 +266,13 @@ internal sealed class LevelLighting
                 return;
             }
             frame.Glow(u, v, rx, ry, colour, strength);
+        }
+
+        // Preserve light order without capturing the frame in a delegate for each emitter.
+        void AddPending()
+        {
+            foreach (var light in m_pending) Add(light);
+            m_pending.Clear();
         }
 
         void Add(LightSource light)

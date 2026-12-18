@@ -10,27 +10,35 @@ namespace Disabuse;
 /// </summary>
 internal sealed class AutoPlayer
 {
+    private const int LookTicks = 52;
     private static readonly MapObject Exit = Map.Find("NEXT_LEVEL");
+    private static readonly MapObject Battery = Map.Linked(Map.Objects.First(o =>
+        o.Kind == "SPRAY_GUN" && Map.Linked(o).Kind == "SWITCH"));
     private static readonly AutoGoal[] Route =
     [
         new(334, 150, ExploreTo: 1300),                         // Starting passage
-        new(90, 746), new(1050, 746, Use: true), new(2010, 836),
+        new(90, 746, LookAround: true), new(1050, 746, Use: true),
+        new(1270, 746, LookAround: true), new(2010, 836),
         new(2170, 836, ExploreTo: 2330),                        // Ceiling nest
-        new(690, 1310, Use: true), new(690, 1676),               // Ride the lift
-        new(2308, 1676), new(2130, 2000),                       // Trigger the collapsing floor
+        new(690, 1310, Use: true), new(690, 1684, LookAround: true), // Ride the lift
+        new(2308, 1676), new(2130, 2224, LookAround: true),     // Trigger the collapsing floor
+        new(1986, 2210), new(1818, 2210), new(1674, 2210),     // Land on the grenade packs after dodging
+        new(Battery.X, Battery.Y, Use: true, LookAround: true), // Draw pursuing ants under the guns
         new(1020, 2330, Drop: true), new(1098, 2480, ExploreTo: 1600),
-        new(990, 2900), new(4350, 2880, Use: true),             // Ride the second lift up
+        new(990, 2900, LookAround: true), new(1900, 2890, LookAround: true),
+        new(4350, 2880, Use: true), new(4350, 1440, LookAround: true), // Ride the second lift up
         new(3810, 1440, Use: true), new(3870, 2600, Drop: true), // Centre the fall through the trapdoors
-        new(3390, 3290),                                       // Wait for the lower hatch
+        new(3390, 3290, LookAround: true),                      // Wait for the lower hatch
         new(4680, 3290, Use: true), new(2940, 2090, Use: true),
         new(2826, 1280, Use: true), new(2640, 1280, Use: true),  // Redirect the pad at the console
         new(2832, 2510), new(3040, 2510), new(2936, 2510, Use: true),
-        new(4320, 1140, Use: true),
+        new(3490, 1140, LookAround: true), new(4320, 1140, Use: true),
         new(3540, 414, Drop: true), new(3410, 628, ExploreTo: 3150),
-        new(Exit.X, Exit.Y - 12, Use: true)
+        new(4500, 628, LookAround: true), new(Exit.X, Exit.Y - 12, Use: true)
     ];
 
-    private int m_goal, m_holdUntil, m_lastTransfer;
+    private int m_goal, m_lastTransfer;
+    private int m_lookUntil, m_fireAfter, m_fightSince, m_lastThreat;
     private int m_exploringSince, m_enterAfter;
     private Ant m_target;
     private Vector2 m_previous, m_aim;
@@ -51,10 +59,29 @@ internal sealed class AutoPlayer
         {
             m_lastTransfer = game.Transfers;
             m_target = null;
-            m_holdUntil = 0;
+            m_fightSince = 0;
+            m_lookUntil = game.Tick + LookTicks;
         }
 
         var target = ChooseTarget(game, x, y, out int nearby);
+        if (target != null && target != m_target)
+            m_fireAfter = game.Tick + (nearby > 0 ? 3 : m_target == null ? 11 : 5);
+
+        // A hostile interrupts the sweep. Keep aiming at a live turret
+        // instead of looking past it when we step out of a teleporter.
+        if (game.Tick < m_lookUntil && game.Grounded && target == null)
+        {
+            Move = 0;
+            var gun = ChooseTurret(game, x, y);
+            if (gun != null && game.Weapons.Ready) game.Weapons.Select(PickupKind.Bullets);
+            float t = 1 - (m_lookUntil - game.Tick) / (float)LookTicks;
+            float height = Math.Abs(dx) < 300 ? 46 : 95;
+            var glance = new Vector2(Math.Sign(dx) * (80 + 100 * t), -height * MathF.Sin(t * MathF.PI));
+            AimAt(game, null, gun, x, y, glance);
+            m_target = null;
+            return;
+        }
+        m_lookUntil = 0;
         Vector2? wall = null;
         bool arrived = Move == 0 && game.Y >= goal.Depth && (game.Grounded || goal.Drop);
         if (goal.ExploreTo != 0)
@@ -70,25 +97,28 @@ internal sealed class AutoPlayer
                     NextGoal();
             }
         }
-        else if (arrived)
+        else if (arrived && game.Devices.LiftUnder(game.X, game.Y) is not { DeltaY: not 0 })
         {
+            if (goal.LookAround) m_lookUntil = game.Tick + 1 + LookTicks;
             Use = goal.Use;
             NextGoal();
         }
         if (game.Grounded && Math.Abs(dx) > 48 && game.Devices.LiftUnder(game.X, game.Y) == null)
         {
-            // Plant the feet for a short burst. Never wait indefinitely for
-            // a retreating ant, or stop on the plates as they give way.
-            if (target != null && !game.Devices.Terrain.Contains(x, (int)game.Y))
+            // Hold the room through a burst and the gaps between successive
+            // attackers. Move on if the same fight stops making progress.
+            bool onTrap = game.Devices.Terrain.Contains(x, (int)game.Y + 1);
+            if (target != null && !onTrap)
             {
-                if (target != m_target && game.Tick >= m_holdUntil && Math.Abs(target.X - x) is > 65 and < 285)
-                    m_holdUntil = game.Tick + 48;
-                if (game.Tick < m_holdUntil) Move = 0;
+                if (game.Tick - m_lastThreat > 24 || m_fightSince == 0) m_fightSince = game.Tick;
+                m_lastThreat = game.Tick;
+                if (game.Tick - m_fightSince < 180 && nearby == 0) Move = 0;
             }
+            else if (!onTrap && m_fightSince > 0 && game.Tick - m_lastThreat < 19) Move = 0;
             if (m_exploringSince == 0 && game.Health <= MaxHealth / 2 && nearby == 0) SeekHeart(game, x, y);
             // Jumping left here lands back on the starting walkway, above the ramp to the lift.
             bool enteringRamp = goal.Depth == 1310 && x is > 1830 and < 2200;
-            Jump = !enteringRamp && IncomingShot(game, x, y);
+            Jump = !enteringRamp && (nearby > 0 && target.Grounded || IncomingShot(game, x, y));
         }
 
         var turret = target == null && wall == null ? ChooseTurret(game, x, y) : null;
@@ -105,6 +135,7 @@ internal sealed class AutoPlayer
                 : PickupKind.Bullets);
         }
         AimAt(game, target, wall ?? turret, x, y);
+        if (target != null && game.Tick < m_fireAfter) Fire = false;
         m_target = target;
     }
 
@@ -201,10 +232,10 @@ internal sealed class AutoPlayer
         return target;
     }
 
-    private void AimAt(Factory game, Ant ant, Vector2? fixture, int x, int y)
+    private void AimAt(Factory game, Ant ant, Vector2? fixture, int x, int y, Vector2? glance = null)
     {
         var origin = new Vector2(x, y);
-        var point = fixture ?? origin + new Vector2(game.Facing * 126, 0);
+        var point = fixture ?? origin + (glance ?? new Vector2(game.Facing * 126, 0));
         if (ant != null)
         {
             point = new Vector2(ant.X, ant.CentreY);

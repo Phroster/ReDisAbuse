@@ -258,6 +258,9 @@ for obj, hp, rx, ry, direction, variant, frame in zip(objects, column("hp"), col
         obj.update(RangeX=rx*2, RangeY=ry*2, OffX=off_x[index]*2, OffY=off_y[index]*2)
     if obj["Kind"] in ("ANT_ROOF", "HIDDEN_ANT", "BOLDER"):
         obj["Health"] = hp
+    if obj["Kind"] == "ANT_ROOF" and obj["State"] == 6:
+        # These ants are already in flight when the room becomes active.
+        obj.update(Direction=direction, JumpX=rx, JumpY=ry)
 if pos != len(values):
     raise ValueError("Unexpected trailing object variables")
 light_count, ambient = struct.unpack_from("<II", level["lights"])

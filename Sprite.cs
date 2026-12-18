@@ -40,12 +40,13 @@ internal sealed class Sprite
         if (alternate != null) Alternate = new Sprite(Width, Height, alternate, Anchor);
     }
 
-    internal Sprite(int width, int height, int[] pixels, int? anchor = null)
+    internal Sprite(int width, int height, int[] pixels, int? anchor = null, Sprite alternate = null)
     {
         Width = width;
         Height = height;
         Anchor = anchor ?? width / 2;
         m_pixels = pixels;
+        Alternate = alternate;
         HasTransparency = pixels.Contains(0);
     }
 

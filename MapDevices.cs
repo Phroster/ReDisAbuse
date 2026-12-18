@@ -237,6 +237,8 @@ internal sealed class MapDevices
 
     public bool Blocks(int x, int feet)
     {
+        foreach (var gun in Turrets)
+            if (gun.Blocks(x, feet)) return true;
         foreach (var rock in Rocks)
             if (rock.Blocks(x, feet)) return true;
         if (Terrain.Contains(x - 8, feet - 1) || Terrain.Contains(x + 8, feet - 1) ||

@@ -25,6 +25,11 @@ internal sealed class Factory : IGameSession
     private readonly HashSet<Key> m_codeKeys = [];
     private readonly int? m_fixedSeed;
     private readonly string m_savePath;
+    private readonly Predicate<LandingDust> m_dustExpired;
+    private readonly Predicate<SmokePuff> m_smokeExpired;
+    private readonly Predicate<SparkBurst> m_sparksExpired;
+    private readonly Predicate<WallDebris> m_updateDebris;
+    private readonly Predicate<RockFragment> m_updateFragment;
     private int m_messageTick;
     public string StationMessage { get; private set; }
     public int MessageAge => Tick - m_messageTick;
@@ -128,6 +133,12 @@ internal sealed class Factory : IGameSession
         m_fireMode = fireMode;
         m_fixedSeed = seed;
         m_savePath = savePath;
+        // Reuse the predicates across ticks, including after a checkpoint restore.
+        m_dustExpired = p => Tick - p.Tick >= LandingDust.Lifetime;
+        m_smokeExpired = p => Tick - p.Tick >= p.Lifetime;
+        m_sparksExpired = burst => burst.Expired(Tick);
+        m_updateDebris = burst => !burst.Update(Devices);
+        m_updateFragment = piece => !piece.Update(this);
         m_audio = sound ? GameAudio.TryOpen() : null;
         FieldHum = new SoundLoop(m_audio == null ? null : Sound("field"));
         FanWhirr = new SoundLoop(m_audio == null ? null : Sound("fan"));
@@ -335,6 +346,7 @@ internal sealed class Factory : IGameSession
         Facing = save?.Facing ?? 1;
         Place(save?.Station ?? m_start);
         Ants = save?.Ants ?? LoadAnts();
+        foreach (var ant in Ants) ant.PrepareJump(Ants);
         Smoke.Clear();
         Debris.Clear();
         Sparks.Clear();
@@ -519,8 +531,8 @@ internal sealed class Factory : IGameSession
         Tick++;
         Tracks.Update(Tick);
         if (Hit > 0) Hit--;
-        Dust.RemoveAll(p => Tick - p.Tick >= LandingDust.Lifetime);
-        Smoke.RemoveAll(p => Tick - p.Tick >= p.Lifetime);
+        Dust.RemoveAll(m_dustExpired);
+        Smoke.RemoveAll(m_smokeExpired);
         bool use = m_useRequested && Death == null && !InTransit;
         var station = use && !AutoPlaying && Grounded && m_savePath != null ? MapDevices.StationAt(X, Y) : null;
         m_useRequested = false;
@@ -528,7 +540,7 @@ internal sealed class Factory : IGameSession
         Devices.Terrain.Update(this);
         foreach (var light in Devices.Dimmers) light.Update(this);
         foreach (var field in Devices.Fields) field.Update(this);
-        if (Devices.Fragments.Count > 0) Devices.Fragments.RemoveAll(piece => !piece.Update(this));
+        Devices.Fragments.RemoveAll(m_updateFragment);
         foreach (var rock in Devices.Rocks) rock.Update(this);
         if (Death != null)
         {
@@ -577,7 +589,7 @@ internal sealed class Factory : IGameSession
     private void UpdateWorld()
     {
         double travel = SpeedActive ? m_speed * 2 : m_speed;
-        Sparks.RemoveAll(burst => burst.Expired(Tick));
+        Sparks.RemoveAll(m_sparksExpired);
         foreach (var burst in Sparks) burst.Update(Devices);
         for (int i = EnemyShots.Count - 1; i >= 0; i--)
         {
@@ -595,7 +607,7 @@ internal sealed class Factory : IGameSession
                 m_view.StirSteam(new SteamWake(ant.X, ant.CentreY, ant.X - x, ant.Y - y, Projectile: false));
         }
         if (!Ended) UpdateTurrets();
-        Debris.RemoveAll(burst => !burst.Update(Devices));
+        Debris.RemoveAll(m_updateDebris);
         foreach (var pickup in Devices.Pickups) pickup.Update(this);
         UpdateShots();
         if (!Ended)

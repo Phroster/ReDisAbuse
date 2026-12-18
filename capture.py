@@ -23,17 +23,29 @@ def sound(name, channels=1):
         return np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(float)
 
 with tempfile.TemporaryDirectory() as temp:
-    video = Path(temp) / "run.bgra"
+    video = Path(temp) / "run.mp4"
     options = ["--4:3"] if args.standard else []
-    subprocess.run(["dotnet", "run", "-c", "Release", "--", "--check", "--autoplay", str(video), *options], cwd=root, check=True)
-    width, height = map(int, video.with_suffix(".bgra.size").read_text().split())
-    count = video.stat().st_size // (width * height * 4) * 800
+    subprocess.run(["dotnet", "build", "-c", "Release"], cwd=root, check=True)
+    command = ["dotnet", "run", "--no-build", "-c", "Release", "--", "--check", "--autoplay",
+               "--stream", str(video), *options]
+    # Leave the pipe unbuffered so reading the header consumes no bytes from the first frame.
+    with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, bufsize=0) as game:
+        width, height = map(int, game.stdout.readline().split())
+        size = "1280:960" if args.standard else "1920:1080"
+        subprocess.run([ffmpeg, "-v", "error", "-stats", "-stats_period", "10", "-f", "rawvideo",
+                        "-pixel_format", "bgra", "-video_size", f"{width}x{height}", "-framerate", "60",
+                        "-i", "pipe:0", "-vf", f"scale={size}:flags=lanczos,setsar=1",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p",
+                        str(video)], stdin=game.stdout, check=True)
+        if game.wait():
+            raise subprocess.CalledProcessError(game.returncode, command)
+    count = int(video.with_suffix(".mp4.frames").read_text()) * 400
     bed = sound("turbine", 2).reshape(-1, 2)
     mix = np.resize(bed, (count, 2)) * 0.55
     mix[:8400] *= np.linspace(0, 1, 8400)[:, None]
     loops = {name: sound(name) for name in ("field", "breath", "speed", "fan")}
     positions = {}
-    for cue in video.with_suffix(".bgra.cues").read_text().splitlines():
+    for cue in video.with_suffix(".mp4.cues").read_text().splitlines():
         tick, name, pan, gain, *pitch = cue.split()
         start = (int(tick)-1) * 400
         if name in loops:
@@ -63,9 +75,8 @@ with tempfile.TemporaryDirectory() as temp:
         samples = sound(name)[:count-start] * float(gain) * 0.8
         mix[start:start + len(samples)] += samples[:,None] * np.sqrt([1-float(pan), float(pan)])
     mix[-7200:] *= np.linspace(1, 0, 7200)[:,None]
-    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "bgra",
-                    "-video_size", f"{width}x{height}", "-framerate", "30", "-i", str(video),
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(video),
                     "-f", "s16le", "-ar", "24000", "-ac", "2", "-i", "pipe:0",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", args.output],
+                    "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k",
+                    "-movflags", "+faststart", args.output],
                    input=np.clip(mix, -32767, 32767).astype("<i2").tobytes(), check=True)

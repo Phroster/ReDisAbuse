@@ -9,13 +9,14 @@ internal sealed class Ant
     private enum Action
     {
         Hidden, Hanging, Falling, Landing, Waiting, Running, Turning,
-        Crouching, Diving, Aiming, Firing, Leaping, Crawling, CeilingFire
+        Crouching, Diving, Aiming, Firing, Leaping, Crawling, CeilingFire, Bounding, BackingOff
     }
 
     // The extended claws reach 56 pixels and the tail reaches 64 in a dive.
     public const int DoorReach = 64;
     private const int KnockbackPixels = 3;
     private const int CeilingHeight = 62;
+    private const int JumpSpacing = 96;
     // In both walk cycles the front claws move back about 6 doubled pixels
     // per frame and the hind claws about 10 while planted.
     private const int FrameTravel = 8;
@@ -35,9 +36,12 @@ internal sealed class Ant
     private readonly int m_sourceId;
     private readonly Random m_random;
     private readonly int m_reaction, m_rangeBias;
+    private readonly int m_walkChance;
+    private int m_retreatDelay;
     private int m_dropAt = -1;
     private int AimTicks => 18 + m_reaction;
     private int AttackRange => 360 + m_rangeBias;
+    private bool Jumper => m_spawn.State == 6 && m_spawn.Kind == "ANT_ROOF";
     private Action m_action;
     private int m_age, m_recovery, m_stride;
     private int m_lastHit = -10;
@@ -62,7 +66,7 @@ internal sealed class Ant
     private float FireIntensity => Math.Min(1, m_burnLeft / 12f);
     public LightSource FireLight => new(X, CentreY, 98, 88, new Vector3(0.68f, 0.24f, 0.04f) * FireIntensity);
     public bool Grounded => m_action is Action.Landing or Action.Waiting or Action.Running or Action.Turning
-        or Action.Crouching or Action.Aiming or Action.Firing;
+        or Action.Crouching or Action.Aiming or Action.Firing or Action.BackingOff;
     public bool Recoiling => m_knockback != 0;
     // Keep the claws on the ceiling as the shorter firing frames take over.
     public int Inset => FiringFromCeiling ? CeilingFire[0].Height - CeilingHeight : Grounded ? Factory.BootInset : 0;
@@ -71,7 +75,7 @@ internal sealed class Ant
     public int CentreY => Y - CentreHeight;
     public int Facing { get; private set; } = 1;
     public int HiddenTail { get; private set; }
-    public FootPlant Feet => m_action is Action.Running or Action.Crawling
+    public FootPlant Feet => m_action is Action.Running or Action.Crawling or Action.BackingOff
         ? new FootPlant(Facing * (FrameTravel / 2 - m_stride % FrameTravel), 18, m_action == Action.Crawling)
         : default;
 
@@ -98,6 +102,35 @@ internal sealed class Ant
         Y = Grounded ? Map.FloorBelow(X, spawn.Y - 24) : spawn.Y;
         Health = spawn.Health;
         m_recovery = m_random.Next(17, 45);
+        if (Jumper)
+        {
+            // Keep a preference for the life of the ant, but vary each retreat.
+            m_walkChance = m_random.Next(2) == 0 ? 75 : 25;
+            m_retreatDelay = NextRetreatDelay();
+        }
+    }
+
+    public void PrepareJump(List<Ant> group)
+    {
+        // Also initialise untouched ants from checkpoints made before jump support.
+        if (!Jumper || m_dropAt >= 0 || Health <= 0) return;
+        Facing = m_spawn.Direction;
+        X = m_spawn.X;
+        Y = m_spawn.Y;
+        // The map uses point-sized feet. Leave space for the claws and tail
+        // when several ants start against the same vertical face.
+        while (Math.Abs(X - m_spawn.X) < DoorReach && Map.Solid(X + Facing * DoorReach, Y - 20))
+            X -= Facing;
+        foreach (var other in group)
+        {
+            if (other == this) break;
+            if (other.Jumper && Math.Abs(Y - other.Y) < 44 && Math.Abs(X - other.X) < JumpSpacing)
+                X = other.X - Facing * JumpSpacing;
+        }
+
+        // Two screen pixels per source pixel, four simulation steps per source tick.
+        m_rise = m_spawn.JumpY * 0.5f;
+        Begin(Action.Bounding);
     }
 
     internal void Save(BinaryWriter writer)
@@ -207,11 +240,14 @@ internal sealed class Ant
         m_fire?.Draw(frame, X - cameraX, CentreY + Inset - cameraY, FireIntensity * 0.78f, travelling: false);
     }
 
+    private int NextRetreatDelay() => m_random.Next(12, 40); // 0.20 to 0.65 seconds at 60 Hz.
+
     private void Begin(Action action)
     {
         HiddenTail = 0;
         m_action = action;
         m_age = 0;
+        if (Jumper && action == Action.Waiting) m_retreatDelay = NextRetreatDelay();
     }
 
     private bool Triggered(Factory game)
@@ -224,6 +260,12 @@ internal sealed class Ant
 
     public void Update(Factory game)
     {
+        // Keep a mid-jump spawn suspended until its room comes into range.
+        if (m_action == Action.Bounding && m_dropAt < 0)
+        {
+            if (Math.Abs(game.X - m_spawn.X) > 500 || Math.Abs(game.Y - Y) > 218) return;
+            m_dropAt = game.Tick;
+        }
         // A spawn can already be inside the clearance when it becomes active.
         if (Active) X = game.Devices.ClearOfDoors(X, Y, DoorReach);
         if (Recoiling)
@@ -246,7 +288,7 @@ internal sealed class Ant
         if (!game.PlayerVisible)
         {
             // Finish a jump or fall, then idle instead of attacking an empty spot.
-            if (m_action is Action.Falling or Action.Leaping or Action.Diving) MoveInAir(game);
+            if (m_action is Action.Falling or Action.Leaping or Action.Diving or Action.Bounding) MoveInAir(game);
             else if (Grounded && m_action != Action.Waiting) Begin(Action.Waiting);
             else if (FiringFromCeiling) Begin(Action.Crawling);
             return;
@@ -283,6 +325,7 @@ internal sealed class Ant
             case Action.Falling:
             case Action.Leaping:
             case Action.Diving:
+            case Action.Bounding:
                 MoveInAir(game);
                 break;
             case Action.Landing:
@@ -317,6 +360,9 @@ internal sealed class Ant
                 break;
             case Action.Crawling:
                 Crawl(game, dx, dy);
+                break;
+            case Action.BackingOff:
+                if (!BackOff(game, dx)) Begin(Action.Waiting);
                 break;
             default:
                 Pursue(game, dx, dy);
@@ -369,9 +415,22 @@ internal sealed class Ant
             return;
         }
 
-        if (range < 48 || Math.Abs(dy) > 100 || !Run(game))
+        bool pursuing = range >= 48 && Math.Abs(dy) <= 100;
+        if (!pursuing || !Run(game))
         {
             if (m_action == Action.Running) Begin(Action.Waiting);
+            else if (Jumper && pursuing && m_age >= m_retreatDelay &&
+                !game.ClearPath(X, Y - 30, (int)game.X, (int)game.Y - 30) && CanRetreat(game, -Facing))
+            {
+                if (m_random.Next(100) < m_walkChance)
+                    Begin(Action.BackingOff);
+                else
+                {
+                    Facing = -Facing;
+                    m_rise = -m_random.Next(30, 44) / 10f;
+                    Begin(Action.Bounding);
+                }
+            }
         }
         else if (m_action != Action.Running) Begin(Action.Running);
     }
@@ -391,8 +450,9 @@ internal sealed class Ant
 
         // Back away from a stopped neighbour. Leave a little slack so neither
         // ant keeps changing direction at the edge of the gap.
-        bool back = queued && gap < 64;
-        if (!back && gap < (queued ? 68 : 52)) return false;
+        int spacing = Jumper ? JumpSpacing : 64;
+        bool back = queued && gap < spacing;
+        if (!back && gap < (queued ? spacing + 4 : spacing - 12)) return false;
         for (int i = 0; i < 3; i++)
         {
             if (!Step(game.Devices, back ? -Facing : Facing)) return false;
@@ -415,7 +475,7 @@ internal sealed class Ant
         // Follow the tread one pixel at a time and stop at the lip of a shaft.
         int x = X + direction, y = Y - 1;
         while (y <= Y + 1 && !Map.Solid(x, y) && !devices.Terrain.Contains(x, y)) y++;
-        int front = x + direction * 20;
+        int front = x + direction * (Jumper ? DoorReach : 20);
         if (y > Y + 1 || devices.ClearOfDoors(x, y, DoorReach) != x ||
             Blocked(devices, x, y - 1) || Blocked(devices, front, y - 12) ||
             Blocked(devices, front, y - 36)) return false;
@@ -434,13 +494,41 @@ internal sealed class Ant
         return false;
     }
 
+    private bool BackOff(Factory game, int dx)
+    {
+        // Keep watching the ledge and stop if the player comes into view.
+        if (m_age > 18 + m_reaction || dx * Facing <= 0 ||
+            game.ClearPath(X, Y - 30, (int)game.X, (int)game.Y - 30)) return false;
+        for (int i = 0; i < 2; i++)
+        {
+            if (!CanRetreat(game, -Facing) || !Step(game.Devices, -Facing)) return false;
+            Stride(game, false, backwards: true);
+        }
+        return true;
+    }
+
+    private bool CanRetreat(Factory game, int direction)
+    {
+        int front = X + direction * (DoorReach + 1);
+        if (Blocked(game.Devices, front, Y - 20) || Blocked(game.Devices, front, Y - 1)) return false;
+        foreach (var other in game.Ants)
+            if (other != this && other.Active && Math.Abs(other.Y - Y) < 48 &&
+                (other.X - X) * direction is >= 0 and < 64) return false;
+        return true;
+    }
+
     private void MoveInAir(Factory game)
     {
-        if (m_action == Action.Diving)
+        if (m_action == Action.Bounding)
+        {
+            int travel = (Math.Abs(m_spawn.JumpX) + (m_age & 1)) / 2;
+            for (int i = 0; i < travel && CanRetreat(game, Facing); i++) X += Facing;
+        }
+        else if (m_action == Action.Diving)
         {
             for (int i = 0; i < 7; i++)
             {
-                int front = X + Facing * 22;
+                int front = X + Facing * (Jumper ? DoorReach : 22);
                 if (game.Devices.ClearOfDoors(X + Facing, Y, DoorReach) != X + Facing ||
                     Blocked(game.Devices, front, Y - 20) || Blocked(game.Devices, X + Facing, Y - 1))
                 {
@@ -523,12 +611,13 @@ internal sealed class Ant
         if (tick - m_lastHit < 9) return Flinches[(m_spawn.Id + m_hits) % 2];
         return m_action switch
         {
+            Action.Waiting => AntIdle.Pose(tick, m_spawn.Id),
             Action.Falling => Falling[m_age < 4 ? 0 : 1],
             Action.Landing => Landing[m_age / 3],
-            Action.Running => Running[m_stride / FrameTravel % Running.Length],
+            Action.Running or Action.BackingOff => Running[m_stride / FrameTravel % Running.Length],
             Action.Turning => Turning[m_age / 3],
             Action.Crouching => Landing[0],
-            Action.Diving => Dive,
+            Action.Diving or Action.Bounding => Dive,
             Action.Aiming => Aim,
             Action.Firing => Firing[m_age / 2],
             Action.Leaping => Leap,
