@@ -430,7 +430,7 @@ internal sealed class Factory : IGameSession
         {
             if (m_title != null)
             {
-                if (m_title.Advance()) m_title = null;
+                if (m_title.Advance(this)) m_title = null;
                 continue;
             }
             if (Won)

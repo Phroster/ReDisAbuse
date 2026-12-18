@@ -61,7 +61,16 @@ internal sealed class TitleScreen
         }
     }
 
-    public bool Advance() => ++m_age >= 480;
+    private const int GlitchLead = 9;
+    private int GlitchPhase => m_age - (m_age < 280 ? 139 : 357);
+
+    public bool Advance(Factory game)
+    {
+        m_age++;
+        if (GlitchPhase == -GlitchLead)
+            game.Play("glitch", 0.55f, game.Camera + Width * 0.30);
+        return m_age >= 480;
+    }
 
     public void Draw(Span<int> frame)
     {
@@ -70,9 +79,9 @@ internal sealed class TitleScreen
         Lamps(frame, 576, 1);
 
         // Only the prefix loses sync. The original title shows for two frames.
-        int phase = m_age - (m_age < 280 ? 139 : 357);
+        int phase = GlitchPhase;
         if (phase is 0 or 1) return;
-        bool glitch = phase is >= -9 and <= 9;
+        bool glitch = phase is >= -GlitchLead and <= 9;
         for (int y = m_top; y < m_bottom; y++)
         {
             int shift = 0, split = 0;

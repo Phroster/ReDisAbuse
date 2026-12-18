@@ -415,6 +415,22 @@ def cheat_confirm():
     save("cheat", normalise(room(cue, .23), .82))
 
 
+def title_glitch():
+    # Broken sync on DIS. Leave frames 9 and 10 silent while the prefix is gone.
+    global rng
+    rng = np.random.default_rng(139357)
+    t = np.arange(rate * 19 // 60) / rate
+    # A rough 100 Hz mains buzz. Each cycle spits a little high-frequency noise.
+    phase = 2*np.pi*np.cumsum(100 + 5*band(t, 36, 23)) / rate
+    pulse = np.tanh(6*(np.cos(phase) - .59))
+    buzz = pulse - pulse.mean() + .3*np.sin(phase*2) + .18*np.sin(phase*5)
+    arc = band(t, 2400, 1350) * (.13 + .36*(pulse + 1))
+    # Soften both edges of the dropout to avoid a mechanical click.
+    edge = np.minimum(t, 19/60 - t)
+    gate = np.clip(np.minimum(edge, np.abs(t - 10/60) - 1/60) / .006, 0, 1)
+    save("glitch", normalise((buzz + arc)*gate, .76))
+
+
 machine_room()
 footsteps()
 effects()
@@ -434,3 +450,4 @@ save_station()
 level_report()
 cheat_confirm()
 ventilation_fan()
+title_glitch()

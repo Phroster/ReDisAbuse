@@ -106,7 +106,7 @@ I wrote the new renderer and gameplay in C#. I used the shareware scripts as a r
 
 ## Sound and presentation
 
-- The opening title has flickering ceiling lamps and dust drifting through their beams. The red DIS breaks into displaced scanlines and separate RGB channels, briefly revealing ABUSE underneath.
+- The opening title has flickering ceiling lamps and dust drifting through their beams. The red DIS breaks into displaced scanlines and separate RGB channels. A rough electrical buzz cuts out for the two frames that reveal ABUSE.
 - A new stereo factory soundscape with a motor hum, fans, distant pipe knocks and valves releasing pressure. Listen with headphones.
 - A quiet whirr follows each fan. The motor pitch rises with RPM, and each passing blade gives the sound a gentle swell. Walk past a fan to hear it move across the stereo field.
 - Lift motors wind up, whirr for the length of the ride and slow down before the brake clunks into place.
