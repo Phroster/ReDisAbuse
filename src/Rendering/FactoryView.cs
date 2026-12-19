@@ -112,7 +112,8 @@ internal sealed class FactoryView
         if (game.StationMessage is { } text && game.MessageAge < 88)
         {
             int opacity = Math.Clamp(Math.Min(game.MessageAge * 36, (88 - game.MessageAge) * 10), 0, 255);
-            int left = Math.Clamp(px - text.Length * 5, 6, Width - text.Length * 10 - 6);
+            int textWidth = PixelFont.Default.MeasureText(text, 2).Width;
+            int left = Math.Clamp(px - textWidth / 2, 6, Width - textWidth - 6);
             int top = Math.Max(10, py - 108 - game.MessageAge / 6);
             f.Text(left, top + 2, text, 2, Dark, opacity);
             f.Text(left, top, text, 2, text == "SAVED" ? Cyan : Orange, opacity);
@@ -212,7 +213,7 @@ internal sealed class FactoryView
         if (demo) return;
         int prompt = Math.Clamp((age - 118) * 7, 0, 255);
         string message = restore ? "RESTORING CHECKPOINT" : "RESTARTING";
-        int x = (Width - message.Length * 10) / 2;
+        int x = (Width - PixelFont.Default.MeasureText(message, 2).Width) / 2;
         frame.Text(x, 157, message, 2, Dark, prompt);
         frame.Text(x, 155, message, 2, White, prompt);
     }
@@ -223,6 +224,6 @@ internal sealed class FactoryView
         const string label = "PAUSED";
         const int y = 220;
         f.Rect(Width / 2 - 175, y - 20, 350, 60, Dark);
-        f.Text(Width / 2 - 10 * label.Length, y, label, 4, Orange);
+        f.Text(Width / 2 - PixelFont.Default.MeasureText(label, 4).Width / 2, y, label, 4, Orange);
     }
 }

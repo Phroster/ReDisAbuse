@@ -131,7 +131,7 @@ internal sealed class LevelReport
         else
         {
             string time = $"{count / 60:00}:{count % 60:00}";
-            f.Text(x + 430 - time.Length * 30, y, time, 6, lit);
+            f.Text(x + 430 - PixelFont.Default.MeasureText(time, 6).Width, y, time, 6, lit);
         }
         if (age < 0) return;
         int flash = Math.Clamp(CountTicks + 14 - age, 0, 14);

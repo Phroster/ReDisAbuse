@@ -72,7 +72,7 @@ internal sealed class StartMenu(Difficulty selection)
         f.Rect(edge, Row - 20, Right - edge, 1, 0x875135);
         f.Rect(edge, Row + 20, Right - edge, 1, 0x875135);
         string label = Selected switch { Difficulty.Easy => "EASY", Difficulty.Hard => "HARD", _ => "NORMAL" };
-        f.Text(Middle - label.Length * 10, Row - 10, label, 4, White);
+        f.Text(Middle - PixelFont.Default.MeasureText(label, 4).Width / 2, Row - 10, label, 4, White);
         Arrow(edge + 18, Row, -1, Target.Previous);
         Arrow(Right - 18, Row, 1, Target.Next);
         string hint = Selected switch
