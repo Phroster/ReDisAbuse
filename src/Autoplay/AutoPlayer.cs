@@ -8,12 +8,12 @@ namespace Disabuse;
 /// Knows the route through the factory. Combat decisions use the current
 /// view of the room and feed the same movement and attack logic as a player.
 /// </summary>
-internal sealed class AutoPlayer
+internal sealed class AutoPlayer(LevelMap level)
 {
     private const int LookTicks = 52;
-    private static readonly MapObject Exit = Map.Find("NEXT_LEVEL");
-    private static readonly MapObject Battery = Map.Linked(Map.Objects.First(o =>
-        o.Kind == "SPRAY_GUN" && Map.Linked(o).Kind == "SWITCH"));
+    private static readonly MapObject Exit = Campaign.Find("NEXT_LEVEL");
+    private static readonly MapObject Battery = Campaign.Linked(Campaign.Objects.First(o =>
+        o.Kind == "SPRAY_GUN" && Campaign.Linked(o).Kind == "SWITCH"));
     private static readonly AutoGoal[] Route =
     [
         new(334, 150, ExploreTo: 1300),                         // Starting passage
@@ -37,12 +37,15 @@ internal sealed class AutoPlayer
         new(4500, 628, LookAround: true), new(Exit.X, Exit.Y - 12, Use: true)
     ];
 
+    private readonly LevelTwoRoute m_second = level == LevelTwo ? new LevelTwoRoute() : null;
     private int m_goal, m_lastTransfer;
     private int m_lookUntil, m_fireAfter, m_fightSince, m_lastThreat;
     private int m_exploringSince, m_enterAfter;
     private Ant m_target;
+    private bool m_jumpingForHeart;
     private Vector2 m_previous, m_aim;
     public int Move { get; private set; }
+    public int Vertical => m_second?.Vertical ?? 0;
     public bool Use { get; private set; }
     public bool Jump { get; private set; }
     public bool Fire { get; private set; }
@@ -50,6 +53,11 @@ internal sealed class AutoPlayer
 
     public void Update(Factory game)
     {
+        if (m_second != null)
+        {
+            PlaySecondLevel(game);
+            return;
+        }
         var goal = Route[m_goal];
         double dx = goal.X - game.X;
         Move = Math.Abs(dx) < 10 ? 0 : Math.Sign(dx);
@@ -115,11 +123,29 @@ internal sealed class AutoPlayer
                 if (game.Tick - m_fightSince < 180 && nearby == 0) Move = 0;
             }
             else if (!onTrap && m_fightSince > 0 && game.Tick - m_lastThreat < 19) Move = 0;
-            if (m_exploringSince == 0 && game.Health <= MaxHealth / 2 && nearby == 0) SeekHeart(game, x, y);
+            if (m_exploringSince == 0 && game.Health < MaxHealth && nearby == 0 &&
+                (target == null || game.Health <= MaxHealth / 2)) SeekHeart(game, x, y);
             // Jumping left here lands back on the starting walkway, above the ramp to the lift.
             bool enteringRamp = goal.Depth == 1310 && x is > 1830 and < 2200;
             Jump = !enteringRamp && (nearby > 0 && target.Grounded || IncomingShot(game, x, y));
         }
+
+        // Don't stop for a heart or a fight under a falling boulder.
+        foreach (var rock in game.Devices.Rocks)
+            if (rock.Released && !rock.Broken && rock.X - x is >= -55 and <= 100 && rock.Y < game.Y &&
+                Math.Abs(dx) > 48)
+            {
+                Move = Math.Sign(dx);
+                Jump = false;
+                break;
+            }
+
+        // Jump a fallen boulder if a fight kept us from running underneath.
+        // Breaking one at point-blank range leaves no room to dodge the fragments.
+        if (game.Grounded && Move != 0)
+            foreach (var rock in game.Devices.Rocks)
+                if (rock.Released && rock.Blocks(x + Move * 5, (int)game.Y))
+                    Jump = true;
 
         var turret = target == null && wall == null ? ChooseTurret(game, x, y) : null;
         if (game.Weapons.Ready && turret != null)
@@ -137,6 +163,83 @@ internal sealed class AutoPlayer
         AimAt(game, target, wall ?? turret, x, y);
         if (target != null && game.Tick < m_fireAfter) Fire = false;
         m_target = target;
+    }
+
+    private void PlaySecondLevel(Factory game)
+    {
+        int x = (int)game.X, y = (int)game.Y - 29;
+        var ant = ChooseTarget(game, x, y, out int nearby);
+        var robot = nearby == 0 ? ChooseRobot(game, x, y) : null;
+        if (robot != null) ant = null;
+        Vector2? fixture = robot != null ? new Vector2(robot.BodyX, robot.CentreY)
+            : ant == null ? ChooseTurret(game, x, y) : null;
+        int previousMove = Move;
+        // A leaping ant can disappear behind the lip of an alcove. Don't
+        // run underneath it as soon as we lose the shot.
+        bool overhead = ant == null && m_target is { Active: true, Grounded: false } &&
+                        Math.Abs(m_target.X - x) < 200 && y - m_target.CentreY is > 0 and < 160;
+        m_second.Update(game, ant != null || fixture != null || overhead, ant?.Blue == true);
+        Move = m_second.Move;
+        Jump = m_second.Jump;
+        Use = m_second.Use;
+        if (robot is { IsCleaner: true } && game.Grounded && !Jump && !Use && Math.Abs(game.Y - robot.Y) < 52)
+        {
+            // Give the rollers room while firing, without backing off a ledge.
+            int away = Math.Sign(x - robot.BodyX);
+            int distance = Math.Abs(robot.BodyX - x);
+            const int danger = 130;
+            int clearance = previousMove == away ? 195 : danger;
+            Move = distance < clearance && CanBackUp(x, (int)game.Y, away) ? away : 0;
+            Jump = Move == 0 && distance < danger;
+        }
+        // Ants drop on both sides of the health alcoves. Leave room to fire
+        // when the low ceiling rules out jumping over a charge.
+        int feet = (int)game.Y;
+        bool lowCeiling = ant != null && (!Map.Fits(x - 48, feet - 62) || !Map.Fits(x + 48, feet - 62));
+        if (lowCeiling && game.Grounded && !Jump && !Use && Move == 0 && Math.Abs(ant.Y - game.Y) < 56 &&
+            Math.Abs(ant.X - x) < 110)
+        {
+            int away = Math.Sign(x - ant.X);
+            if (CanBackUp(x, feet, away)) Move = away;
+        }
+        if (ant == null && fixture == null) fixture = m_second.Block;
+        if (game.Grounded) m_jumpingForHeart = false;
+        if (m_jumpingForHeart)
+            Move = 0;
+        else if (game.Health < MaxHealth && game.Grounded && !Jump && !Use && Move != 0 &&
+                 fixture == null && ant == null && game.Devices.LiftUnder(game.X, game.Y) == null)
+            SeekHeart(game, x, y);
+        if (game.Weapons.Ready)
+        {
+            // Keep a few grenades for the tougher blue ants and machines.
+            bool grenade = robot != null || m_second.Block != null ||
+                           ant != null && (ant.Blue || game.Grenades > 4 || lowCeiling) && Math.Abs(ant.X - x) is > 65 and < 235;
+            game.Weapons.Select(robot != null && game.Rockets > 0 ? PickupKind.Rockets
+                : grenade && game.Grenades > 0 ? PickupKind.Grenades : PickupKind.Bullets);
+        }
+        if (ant != null && ant != m_target) m_fireAfter = game.Tick + (nearby > 0 ? 2 : 5);
+        AimAt(game, ant, fixture, x, y, m_second.Glance);
+        if (ant != null && game.Tick < m_fireAfter) Fire = false;
+        if (!overhead) m_target = ant;
+    }
+
+    private static bool CanBackUp(int x, int feet, int direction) =>
+        Map.Fits(x + direction * 6, feet) && Map.Solid(x + direction * 24, feet + 4);
+
+    private static FactoryRobot ChooseRobot(Factory game, int x, int y)
+    {
+        FactoryRobot target = null;
+        int best = 340;
+        foreach (var robot in game.Devices.Robots)
+        {
+            if (!robot.Active || robot.BodyX - game.CombatLeft is < 8 or >= StandardWidth - 8 ||
+                robot.CentreY - game.CameraY is < 8 or >= Height - 8) continue;
+            int distance = Math.Abs(robot.BodyX - x) + Math.Abs(robot.CentreY - y);
+            if (distance >= best || !game.ClearPath(x, y, robot.BodyX, robot.CentreY)) continue;
+            best = distance;
+            target = robot;
+        }
+        return target;
     }
 
     private void NextGoal()
@@ -272,14 +375,27 @@ internal sealed class AutoPlayer
         int reach = 115;
         foreach (var item in game.Devices.Pickups)
         {
-            if (!item.IsHeart || !item.Available || Math.Abs(item.CentreY - y) > 24) continue;
+            if (!item.IsHeart || !item.Available) continue;
+            int height = y - item.CentreY;
+            bool overhead = m_second != null && height is > 24 and <= 125;
+            if (!overhead && Math.Abs(height) > 24) continue;
             int distance = Math.Abs(item.X - x);
+            // Stop just before a ceiling slot so momentum carries us beneath it.
+            if (overhead && (distance > 12 || Math.Sign(item.X - x) != Move)) continue;
             if (distance >= reach || !game.ClearPath(x, y, item.X, item.CentreY)) continue;
             // Don't chase a heart across a shaft.
             int direction = Math.Sign(item.X - x);
             int step = 0;
             while (step < distance && Map.Solid(x + step * direction, y + 34)) step += 6;
             if (step < distance) continue;
+            if (overhead)
+            {
+                // Drop back through the same slot before continuing.
+                if (!Map.Fits(x, (int)game.Y - height)) continue;
+                Jump = m_jumpingForHeart = true;
+                Move = 0;
+                return;
+            }
             reach = distance;
             Move = direction;
         }

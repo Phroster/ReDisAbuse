@@ -123,6 +123,11 @@ internal sealed class LevelLighting
             if (open > 0)
                 Add(new LightSource(gate.X, gate.Y - 27, 212, 154, new Vector3(1.32f, 0.92f, 0.25f) * open));
         }
+        foreach (var pool in game.Devices.Lava)
+        {
+            float flicker = 1 + 0.10f * MathF.Sin(game.Tick * 0.13f + pool.X);
+            Add(new LightSource(pool.X, pool.Y - 16, 102, 98, new Vector3(0.88f, 0.22f, 0.04f) * flicker));
+        }
         foreach (var button in game.Devices.Switches)
         {
             bool on = game.Devices.Enabled(button);

@@ -4,25 +4,35 @@ using DTC.Core.Gaming;
 namespace Disabuse;
 
 /// <summary>
-/// Artwork and map data for the first campaign level. The build needs only the packed resource.
+/// Artwork and map data for the campaign levels. The build needs only the packed resource.
 /// </summary>
 internal static class FactoryArt
 {
     public static LevelMap Campaign { get; private set; }
+    public static LevelMap LevelTwo { get; private set; }
     // Legacy drawing and physics helpers share Map. Bind it only for the duration
     // of a synchronous session callback, including transitions during that callback.
-    [ThreadStatic] private static Factory s_session;
-    public static LevelMap Map => s_session?.Level ?? Campaign;
+    [ThreadStatic] private static (Factory Game, LevelMap Loading) s_scope;
+    public static LevelMap Map => s_scope.Loading ?? s_scope.Game?.Level ?? Campaign;
 
     internal readonly ref struct MapScope
     {
-        private readonly Factory m_previous;
+        private readonly (Factory Game, LevelMap Loading) m_previous;
+
         public MapScope(Factory game)
         {
-            m_previous = s_session;
-            s_session = game;
+            m_previous = s_scope;
+            s_scope = (game, null);
         }
-        public void Dispose() => s_session = m_previous;
+
+        // Reading a save from the title screen may target a different map.
+        public MapScope(LevelMap map)
+        {
+            m_previous = s_scope;
+            s_scope = (null, map);
+        }
+
+        public void Dispose() => s_scope = m_previous;
     }
 
     private static readonly Dictionary<string, Sprite> Sprites;
@@ -36,7 +46,9 @@ internal static class FactoryArt
     {
         using var stream = typeof(FactoryArt).Assembly.GetManifestResourceStream("Disabuse.Factory.art.gz");
         using var gzip = new GZipStream(stream, CompressionMode.Decompress);
-        using var reader = new BinaryReader(gzip);
+        // Sprite decoding reads one palette index at a time.
+        using var data = new BufferedStream(gzip, 32768);
+        using var reader = new BinaryReader(data);
 
         // The DOS palette is quite dark under the CRT filter. Lift the mid-tones
         // of the foreground without washing out the black edges of the figures.
@@ -92,8 +104,9 @@ internal static class FactoryArt
             else
                 images.Add(name, new Sprite(reader, palette));
         }
-        Campaign = System.Text.Json.JsonSerializer.Deserialize<LevelMap>(gzip);
-        Campaign.BuildCollision();
+        var levels = System.Text.Json.JsonSerializer.Deserialize<LevelMap[]>(data);
+        (Campaign, LevelTwo) = (levels[0], levels[1]);
+        foreach (var level in levels) level.BuildCollision();
         return images;
     }
 }

@@ -9,7 +9,7 @@ internal static class TrainingCourse
 
     private static LevelMap Build()
     {
-        const int columns = 60, rows = 16;
+        const int columns = 84, rows = 16;
         var tiles = new int[rows][];
         for (int row = 0; row < rows; row++)
         {
@@ -35,7 +35,7 @@ internal static class TrainingCourse
         }
 
         // Glazed firing bays face the skyline. Red sill lights mark the rocket range.
-        for (int col = 37; col < columns - 1; col++)
+        for (int col = 37; col < 57; col++)
         {
             bool rib = col % 5 == 0;
             for (int row = 5; row <= 9; row++)
@@ -80,10 +80,11 @@ internal static class TrainingCourse
                 new(9, "ROCKET_ICON2", 2510, 320, 0, []),
                 new(10, "ANT_ROOF", 2870, 180, 15, [], Health: 10),
                 new(11, "ANT_ROOF", 3020, 180, 15, [], Health: 10),
-                new(12, "NEXT_LEVEL", 3410, 342, 2, [13]),
-                new(13, "NEXT_LEVEL_TOP", 3410, 252, 0, [12])
+                new(12, "POWER_FAST", 3410, 312, 0, []),
+                new(13, "NEXT_LEVEL", 4850, 342, 2, [14]),
+                new(14, "NEXT_LEVEL_TOP", 4850, 252, 0, [13])
             ],
-            Lights = new[] { 180, 480, 875, 1170, 1540, 1780, 1990, 2330, 2510, 2900, 3100, 3410 }
+            Lights = new[] { 180, 480, 875, 1170, 1540, 1780, 1990, 2330, 2510, 2900, 3100, 3410, 3770, 4130, 4490, 4850 }
                 .Select(x => new MapLight(x, 159, 0, 0, 18, 275, 2))
                 .Append(new MapLight(690, 338, 0, 0, 8, 140, 1)).ToArray()
         };
@@ -106,13 +107,16 @@ internal static class TrainingCourse
             < 2220 => (6, "PRESS DOWN IN THE BLUE PORTAL"),
             < 2530 => (7, "PICK UP THE ROCKETS"),
             < 3170 => (8, pad ? "FIRE / LEFT BUMPER CHANGES WEAPON" : "FIRE AT THE ANTS / WHEEL CHANGES WEAPON"),
-            _ => (9, "PRESS DOWN AT THE EXIT")
+            < 3450 when !game.HasSpeed => (9, "PICK UP THE LIGHTNING BOLT"),
+            < 4520 when game.SpeedActive => (10, "SUPER SPEED / RELEASE TO SLOW DOWN"),
+            < 4520 when game.HasSpeed => (10, pad ? "HOLD THE EAST BUTTON TO RUN" : "DOUBLE TAP RIGHT OR D / HOLD TO RUN"),
+            _ => (11, "PRESS DOWN AT THE EXIT")
         };
         var target = step switch
         {
             3 when !game.Devices.Enabled(game.Devices.Switches[0]) => game.Devices.Switches[0],
             6 => game.Devices.Portals[0],
-            9 => game.Devices.Exit,
+            11 => game.Devices.Exit,
             _ => null
         };
         if (target != null)
@@ -127,7 +131,7 @@ internal static class TrainingCourse
         int left = (Factory.Width - 458) / 2;
         frame.Rect(left, 38, 458, 39, 0x09131b);
         frame.Rect(left, 38, 3, 39, 0xff923e);
-        frame.Text(left + 15, 53, $"0{step}", 2, 0xff923e);
+        frame.Text(left + 15, 53, $"{step:00}", 2, 0xff923e);
         frame.Text(left + 49, 53, hint, 2, 0xfff4db);
     }
 }

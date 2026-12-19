@@ -260,10 +260,10 @@ def teleport():
     save("arrival", normalise(room(thump + crack + air, .6), .92))
 
 
-def lifts():
-    # Both shafts run at four pixels per tick. The gearbox takes a moment
+def lift_motors(durations):
+    # All shafts run at four pixels per tick. The gearbox takes a moment
     # to come up to speed and winds down just before the brake bites.
-    for ticks in (90, 360):
+    for ticks in durations:
         travel = ticks / 60
         t = np.arange(round((travel+.35)*rate)) / rate
         speed = np.clip(t/.24, 0, 1) * np.clip((travel-t)/.23, 0, 1)
@@ -278,6 +278,8 @@ def lifts():
         sound += .73*contact(t, 0, 275, 158, .031) + .38*contact(t, .035, 1450, 710, .018)
         save("lift" + str(ticks), normalise(room(sound, .28), .61))
 
+
+def lift_brake():
     t = np.arange(rate*4//5) / rate
     brake = contact(t, 0, 110, 60, .069) + .59*contact(t, .041, 420, 160, .036)
     brake += .55*steel(t, [125, 387, 712, 1584], .088) + .26*contact(t, .033, 1740, 620, .11)
@@ -457,7 +459,8 @@ health_pickup()
 ammo_pickup()
 teleport()
 ant_sounds()
-lifts()
+lift_motors((90, 360))
+lift_brake()
 special_shots()
 force_field()
 damaged_suit()
@@ -468,3 +471,6 @@ cheat_confirm()
 ventilation_fan()
 title_glitch()
 squelches()
+
+# Keep the original sound set reproducible when adding shorter and longer lift journeys.
+lift_motors((30, 45, 53, 173))

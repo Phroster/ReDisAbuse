@@ -96,7 +96,11 @@ internal sealed class MapLift(MapObject placement)
 
     public void Move(Factory game, bool start)
     {
-        if (start && m_destination == Bottom)
+        if (game.Level == LevelTwo && placement.Links.Length > 2 && !game.Devices.Enabled(Map.Linked(placement, 2))) return;
+        // Call an empty car from the landing at the opposite end of the shaft.
+        bool called = game.Level == LevelTwo && m_destination == Bottom &&
+                      Map.Linked(placement, Map.Linked(placement).Y == Bottom ? 1 : 0).Senses(game.X, game.Y);
+        if ((start || called) && m_destination == Bottom)
         {
             m_destination = Bottom == m_top ? m_bottom : m_top;
             // Each shaft has a motor recording matching its full travel time in ticks.

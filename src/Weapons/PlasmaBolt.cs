@@ -47,6 +47,12 @@ internal sealed class PlasmaBolt
             m_position = next;
             m_distance++;
             if (Expired) return false;
+            if (game.Devices.RobotAt(X, Y) is { } robot)
+            {
+                robot.Damage(game, Damage);
+                ImpactNormal = -m_direction;
+                return false;
+            }
             if (game.Devices.RockAt(X, Y) is { } rock)
             {
                 rock.Damage(Damage);

@@ -72,6 +72,8 @@ I wrote the new renderer and gameplay in C#. I used the shareware scripts as a r
 - All 22 hearts pulse red. On contact the original sprite breaks into individual pixels that spiral into the armour. The red light follows them across the room as a soft latch and two notes play.
 - The 30 ammo packs pulse amber. Their pixels follow the moving gun, leaving short trails of light. A few sparks overshoot and fall under gravity. Four packs drop together when the player crosses a sensor in the lower tunnel. The gun slows from five shots a second to three when the last round is gone.
 - Autoplay opens the three side passages and the ceiling nest. Watch the return trip through the first passage. Picking up both grenade packs wakes the two pods behind the player.
+- In Level 2, shoot the cleaner at the top of the first ladder in short bursts. Both cleaners and grenade-throwing robots leak thicker smoke as their health drops. The trail lingers behind them as they move.
+- Pause at the lava shaft after the three switches in Level 2. Bubbles swell and burst across the surface, throwing off sparks that cool from yellow to red as they fall back in.
 - A damaged player trails uneven wisps of smoke. They hang in the air as the player moves away. At 25 HP or less, short bursts of blue-white sparks light up the armour.
 - Players and ants kick up dust as they land on dry floors. The harder the landing, the more dust spreads out from their feet and catches the nearby lights. A long drop gives the screen a brief vertical jolt without moving the crosshair.
 - Fifteen wet patches break up the metal floors. They darken the surface, catch broken-up highlights and reflect the player, enemies and fallen bodies.
@@ -121,7 +123,7 @@ I wrote the new renderer and gameplay in C#. I used the shareware scripts as a r
 - Ants leave space in a queue and stagger their attacks when a door opens. The bright gun frames play with the shot and its sound, even on the ceiling.
 - Ants have three variations of an electrical spit, separate from the player's plasma sound. You can hear both when they fire together. Claws make two soft double taps per walk cycle, with a harder tick on the ceiling. The sound follows each ant across the room and fades with distance.
 - Teleporters charge with a rising electrical whine. A pressure wave at the destination stirs nearby steam. Both sounds pan to the portal. The scene bends around the aperture, the original beam frames light up on the pads and the cyan light fades as the player moves away.
-- At the level exit the suit dissolves into the beam. The last sparks and the glow fade before the level stats appear.
+- Blue and white particles spiral up from the exit pad. They accelerate into short streaks as the suit dissolves into the beam. The last sparks and the glow fade before the level stats appear.
 - Keep recording through the level stats. The counters rattle through kills, pickups, secrets and time with a mechanical thump as each one stops. The whole screen drops away in strips over the next live demo, my little tribute to DOOM.
 - Six new synthesised sounds cover breaking armour, a short circuit, a rush of flame and three metal clatters. Each bounce pans with the piece that hit the floor.
 - Widescreen adds 107 pixels on each side when the camera is centred. The artwork keeps its scale and the ants react at the same distance. Pass `--4:3` for the original view.

@@ -7,7 +7,7 @@ namespace Disabuse;
 /// </summary>
 internal sealed class BreakableSection(MapObject item)
 {
-    private readonly Sprite[] m_frames = Sequence("sect", item.Kind switch
+    private readonly Sprite[] m_frames = item.Kind == "BLOCK" ? [Get("block")] : Sequence("sect", item.Kind switch
     {
         "HIDDEN_WALL1" => 1,
         "HIDDEN_WALL2" => 4,
@@ -41,13 +41,14 @@ internal sealed class BreakableSection(MapObject item)
     public int Top => Y + 2 - Height;
     public int Width => m_frames[0].Width;
     public int Height => m_frames[0].Height;
+    public int CollisionHeight => item.Kind == "BLOCK" ? LevelMap.TileHeight : Height;
     // The tread's collision outline starts two source pixels below the back edge.
     public int Surface => Top + (item.Kind is "HIDDEN_WALL4" or "HIDDEN_WALL_3FLR" ? 4 : 0);
     public int CentreX => Left + Width / 2;
     public int CentreY => Top + Height / 2;
     public int BreakAt { get; private set; } = int.MaxValue;
     public bool Broken { get; private set; }
-    public Sprite Image => m_frames[Math.Clamp((item.Health - m_health) * 3 / item.Health, item.Frame, 2)];
+    public Sprite Image => m_frames[Math.Clamp((item.Health - m_health) * 3 / item.Health, item.Frame, m_frames.Length - 1)];
     public FloorFire Fire { get; set; }
 
     public bool Touches(BreakableSection other) =>

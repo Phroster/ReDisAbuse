@@ -46,6 +46,9 @@ internal sealed class FactoryView
             var figure = lighting.AddFigure(ant.X, ant.Y, ant.CentreHeight, ant.Grounded, ant.Inset);
             ant.DrawFigure(figure, t);
         }
+        foreach (var robot in game.Devices.Robots)
+            if (robot.X - c > -160 && robot.X - c < Width + 160 && robot.Y - cy is > -120 and < Height + 144)
+                robot.AddFigure(lighting);
         int px = (int)game.X - c, py = (int)game.Y - cy;
         var pose = game.PlayerVisible ? new PlayerPose(game) : default;
         if (game.PlayerVisible)
@@ -108,7 +111,6 @@ internal sealed class FactoryView
         if (game.LandingSpeed > 11 && game.LandingAge < 10)
             Shake(f, game.LandingAge, game.LandingSpeed - 11);
         Hud.Draw(f, game, lighting);
-        if (game.HasSpeed) Get("speedIcon").Draw(f, Width - 40, 10);
         if (game.StationMessage is { } text && game.MessageAge < 88)
         {
             int opacity = Math.Clamp(Math.Min(game.MessageAge * 36, (88 - game.MessageAge) * 10), 0, 255);
@@ -147,11 +149,18 @@ internal sealed class FactoryView
             pixels.Slice(edge * Width, Width).CopyTo(pixels[((edge - Math.Sign(shift) * i) * Width)..]);
     }
 
+    private static readonly Sprite[] Climb = Sequence("4lad", 1, 10);
+
     internal static void Pose(Factory game, PlayerPose pose, PixelSurface f)
     {
         const int x = ActorLighting.Centre, feet = ActorLighting.Feet;
         bool flip = game.Facing < 0;
-        if (game.Hit > HitTicks - 8)
+        if (game.Climbing)
+        {
+            var rung = Climb[(int)game.Y / 6 % Climb.Length];
+            rung.DrawFigure(f, x, feet - rung.Height, false);
+        }
+        else if (game.Hit > HitTicks - 8)
         {
             // The flinch is a complete figure, unlike the normal two-part poses.
             var recoil = Get("4flh2");

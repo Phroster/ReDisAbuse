@@ -8,8 +8,9 @@
 ## Shareware campaign
 
 - [ ] Bring in the original training map (`level00.spe`) when available. The optional menu entry currently launches a new practice course.
-- [ ] Add Level 2 (`level02.spe`) and Level 3 (`level03.spe`).
-- [ ] Follow the map exits between levels and end the shareware campaign after Level 3. Check that autoplay can record a complete run.
+- [ ] Add Level 3 (`level03.spe`) after the Level 2 results screen.
+- [ ] Review Level 2 difficulty in human play on Normal and Hard.
+- [ ] End the shareware campaign after Level 3 and check that autoplay can record a complete run.
 
 ## Later
 

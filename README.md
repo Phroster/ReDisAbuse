@@ -8,7 +8,7 @@
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
-I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. You can play the first level from start to finish.
+I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. The first two levels are playable. Level 2 adds ladders, springs, cleaner robots and grenade-throwing juggernauts.
 
 I may have got a bit carried away with the explosions.
 
@@ -78,28 +78,29 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 **Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
 
-**Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal before heading into the factory. Your campaign checkpoint stays intact.
+**Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal. Grab the lightning bolt after the rocket range and try sprinting to the exit. Your campaign checkpoint stays intact.
 
 Easy halves incoming damage and gives breakable walls a brief glint. Normal keeps the original balance. On Hard you take 50% more damage and enemies fire more often. The game remembers your last choice.
 
 | Action | Keyboard and mouse |
 | --- | --- |
 | Move | Left / Right or A / D |
-| Jump | W / Up away from the bottom lift stop |
+| Jump | W / Up away from a ladder or bottom lift stop |
+| Climb a ladder | W / S or Up / Down, then move sideways to step off |
 | Ride a lift | Down / S at either stop, or Up / W to go back up |
 | Save, use a switch, teleporter or exit | Down or S |
 | Load last checkpoint / return to demo | F9 / Esc |
 | Aim independently of movement | Move the mouse |
 | Previous / next weapon | Scroll up / down or press `,` / `.` (no Shift) |
 | Fire towards the crosshair | Left mouse button |
-| Super speed after collecting the lightning bolt | Hold E or the right mouse button |
+| Super speed after collecting the lightning bolt | Double-tap Left, Right, A or D and hold the second press. You can also hold E or the right mouse button |
 | Pause / restart | P / R |
 | Toggle CRT | F2 |
 | Full screen | Alt+Enter or Command+Enter on Mac |
 
 The controller uses the D-pad or left stick, north or south to jump, Down to interact, west to shoot, left shoulder to cycle weapons and Start to pause. Hold the east button for super speed once you've picked it up.
 
-Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. The demo leaves your checkpoint alone.
+Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. Each level has its own save. From the title or demo, **F9** loads the most recent one.
 
 ### If macOS blocks Disabuse on first launch
 
@@ -118,7 +119,7 @@ If macOS says Disabuse **is damaged** or **will damage your computer**, don't ov
 - **Little touches around the factory.** Dust drifts through the light. The ventilation fans all turn at different speeds, and you can hear the difference as you walk past. When the floor gives way, the green strips turn red and alarm lights sweep across the walls.
 - **A new industrial soundtrack.** You can hear a lift whirring, the crackle of a nearby force field and, when things get desperate, your own breathing inside the helmet.
 - **A bit of a mess.** Blood runs down the walls and pools on the floor. Walk through it and you'll leave a trail. Puddles reflect the action and wet footprints dry behind you.
-- **A live demo.** Leave the game running and watch the computer play from start to finish. It knows where the secrets are, too.
+- **A live demo.** Leave the game running and watch the computer play both levels. It finds the secrets in Level 1 and takes its weapons into Level 2.
 - **Widescreen and CRT scanlines.** You can see further down the corridors. I've also smoothed the diagonals on the ramps and added a little shading where the walls meet the floor.
 
 ## A bit of history
@@ -146,7 +147,7 @@ If you run past a vent and think *“Hang on, did the steam actually do that in 
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
-- **More levels.** I'd like to add levels 2 and 3, then see if the computer can play through the whole shareware campaign in one go.
+- **More levels.** I'd like to add Level 3, then see if the computer can play through the whole shareware campaign in one go.
 
 ## Credits
 

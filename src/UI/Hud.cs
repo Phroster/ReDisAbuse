@@ -15,6 +15,7 @@ internal sealed class Hud
     private int Top { get; set; }
     private const int WeaponFadeTicks = 12, HealthFadeTicks = 15, PulseTicks = 9;
     private readonly int[] m_highlight = new int[Weapons.Slots.Length];
+    private int m_boost;
     private const int SegmentHealth = Factory.MaxHealth / 4;
     private readonly (int Start, int Target, int Age)[] m_segments = new (int, int, int)[4];
     private static readonly Sprite[] Health = Backlight("digit", 0, 10, 1.69f);
@@ -35,6 +36,8 @@ internal sealed class Hud
 
     public void Update(Factory game, bool reset = false)
     {
+        int boost = game.SpeedActive ? PulseTicks : 0;
+        m_boost = reset ? boost : m_boost + Math.Sign(boost - m_boost);
         // Each slot can reverse mid-fade when cycling quickly.
         for (int i = 0; i < m_highlight.Length; i++)
         {
@@ -100,6 +103,7 @@ internal sealed class Hud
         Plate(frame, 8, 8, 58, 38, 8, 0x0d1416);
         frame.Text(Left + 22, Top + 11, "HEALTH", 1, 0x97aaa5);
         Number(frame, 22, 20, game.Health, Health);
+        DrawSpeedBolt(frame, game.HasSpeed);
         for (int i = 0; i < m_segments.Length; i++)
         {
             int x = Left + 14 + 12 * i;
@@ -128,6 +132,18 @@ internal sealed class Hud
             Number(frame, x + 12, 33, game.Weapons[kind], SelectedAmmo, alpha);
             frame.Glow(Left + x + 26, Top + 38, 32, 16, 0x9dfb42, (byte)(40 * alpha / 255));
         }
+    }
+
+    private void DrawSpeedBolt(PixelSurface frame, bool available)
+    {
+        int strength = Fade(m_boost, PulseTicks);
+        int colour = available ? PixelSurface.Blend(0x86be4c, 0xfff68a, strength) : 0x293e23;
+        int x = Left + 11, y = Top + 20;
+        ReadOnlySpan<byte> offsets = [4, 4, 3, 3, 2, 1, 1, 0, 4, 4, 3, 3, 2, 2];
+        ReadOnlySpan<byte> widths =  [4, 3, 4, 3, 3, 4, 7, 8, 3, 2, 3, 2, 2, 1];
+        for (int row = 0; row < widths.Length; row++)
+            frame.Rect(x + offsets[row], y + row, widths[row], 1, colour);
+        frame.Glow(x + 4, y + 7, 9, 13, 0xffd637, (byte)(strength / 3));
     }
 
     private void Number(PixelSurface frame, int x, int y, int value, Sprite[] digits, int opacity = 255)

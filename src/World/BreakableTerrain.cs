@@ -34,7 +34,7 @@ internal sealed class BreakableTerrain
         foreach (var piece in m_sections)
         {
             m_byId[piece.Id] = piece;
-            for (int y = piece.Top; y < piece.Top + piece.Height; y += LevelMap.TileHeight)
+            for (int y = piece.Top; y < piece.Top + piece.CollisionHeight; y += LevelMap.TileHeight)
             for (int x = piece.Left; x < piece.Left + piece.Width; x += LevelMap.TileWidth)
                 m_tiles[y / LevelMap.TileHeight, x / LevelMap.TileWidth] = piece;
         }
@@ -64,6 +64,7 @@ internal sealed class BreakableTerrain
 
     private static bool Supported(MapObject item)
     {
+        if (item.Kind == "BLOCK") return true;
         if (!item.Kind.StartsWith("HIDDEN_WALL", StringComparison.Ordinal)) return false;
         if (item.Links.Length == 0) return true;
         var trigger = Map.Linked(item);
@@ -104,7 +105,7 @@ internal sealed class BreakableTerrain
     // Resolve the chain from the switch to the floor, then from the floor to the hatch.
     private int SignalAge(MapObject trigger, Factory game)
     {
-        if (trigger.Kind == "SWITCH_ONCE") return game.Devices.SwitchAge(trigger, game.Tick);
+        if (Map == LevelTwo || trigger.Kind == "SWITCH_ONCE") return game.Devices.SwitchAge(trigger, game.Tick);
         ref int due = ref m_gateTicks[trigger.Id];
         if (due != 0) return game.Tick - due;
         var source = Map.Linked(trigger);

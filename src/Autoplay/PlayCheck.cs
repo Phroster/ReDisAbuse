@@ -9,7 +9,7 @@ namespace Disabuse;
 /// </summary>
 internal static class PlayCheck
 {
-    public static void Run(string path, bool autoPlay, Cheats cheats)
+    public static void Run(string path, bool autoPlay, Cheats cheats, bool levelTwo)
     {
         CheckMirroredCrop();
         CheckDifficulty();
@@ -17,7 +17,8 @@ internal static class PlayCheck
         CheckStrandLifetime();
         CheckAntVoices();
         // Use the same ambush order for repeatable traversals and captures.
-        using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
+        using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats,
+            startLevel: autoPlay && levelTwo ? FactoryArt.LevelTwo : FactoryArt.Campaign);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
         bool stream = path != null && Environment.GetCommandLineArgs().Contains("--stream");
         using var output = path == null ? null : stream ? Console.OpenStandardOutput() : File.Create(path);
@@ -38,9 +39,9 @@ internal static class PlayCheck
         {
             if (name.StartsWith("squelch", StringComparison.Ordinal))
             {
-                if (game.Tick - lastSquelch < 7)
+                if (recordingTick - lastSquelch < 7)
                     throw new InvalidOperationException("Unexpected squelch audio.");
-                lastSquelch = game.Tick;
+                lastSquelch = recordingTick;
             }
             if (name is "discharge" or "thump" or "launch") shots++;
             if (name == "thump" && game.Weapons.Selected == PickupKind.Firebombs) firebombs++;
@@ -75,7 +76,8 @@ internal static class PlayCheck
                 cues?.WriteLine(FormattableString.Invariant($"{recordingTick} speed {game.SpeedMotor.Pan} {game.SpeedMotor.Volume} {game.SpeedMotor.Pitch}"));
             if (fields < game.Devices.Fields.Length)
                 fields = Math.Max(fields, game.Devices.Fields.Count(f => f.Active));
-            if (!FactoryArt.Map.Fits((int)game.X, (int)game.Y) ||
+            // A ladder can pass through a solid tread.
+            if ((!game.Climbing && !game.Level.Fits((int)game.X, (int)game.Y)) ||
                 game.X < game.Camera || game.X - game.Camera >= Factory.Width ||
                 game.Y - game.CameraY is < 48 or >= Factory.Height)
                 throw new InvalidOperationException($"Player outside the playable area on tick {game.Tick}.");
@@ -87,38 +89,82 @@ internal static class PlayCheck
             }
         }
 
-        if (autoPlay)
+        void PlayToExit()
         {
-            // Let the same controller as the live demo handle combat and movement.
             for (int i = 0; i < 240 * 60 && !game.Ended; i++) Advance();
         }
-        else
-            CheckRoute(game, Tap, Advance, initialAmmo);
 
-        if (!game.Won || game.Transfers != (autoPlay ? 5 : 3))
-            throw new InvalidOperationException($"Did not reach the exit. Tick {game.Tick} at {game.X:F0},{game.Y:F0}.");
-        if (fields != 3 || game.Devices.Rocks.Count(r => r.Released) != 5)
-            throw new InvalidOperationException("Expected three force fields and five falling boulders on the route.");
-        if (autoPlay && (game.Devices.Dimmers.Count(l => l.Triggered) != 3 ||
-                         game.Devices.Dimmers.Count(l => l.Current != null) != 2))
-            throw new InvalidOperationException("Expected the starting lamp off and both hidden lights on.");
+        void FinishReport()
+        {
+            for (int i = 0; i < 15 * 60 && (game.Won || game.Melting); i++) Advance();
+        }
+
+        if (game.Level == FactoryArt.Campaign)
+        {
+            if (autoPlay)
+            {
+                // Let the same controller as the live demo handle combat and movement.
+                PlayToExit();
+            }
+            else
+                CheckRoute(game, Tap, Advance, initialAmmo);
+
+            if (!game.Won || game.Transfers != (autoPlay ? 5 : 3))
+                throw new InvalidOperationException($"Did not reach the exit. Tick {game.Tick} at {game.X:F0},{game.Y:F0}.");
+            if (fields != 3 || game.Devices.Rocks.Count(r => r.Released) != 5)
+                throw new InvalidOperationException("Expected three force fields and five falling boulders on the route.");
+            if (autoPlay && (game.Devices.Dimmers.Count(l => l.Triggered) != 3 ||
+                             game.Devices.Dimmers.Count(l => l.Current != null) != 2))
+                throw new InvalidOperationException("Expected the starting lamp off and both hidden lights on.");
+            if (autoPlay)
+            {
+                if (game.Devices.Pickups.Any(p => !p.Collected && p.Kind is PickupKind.Grenades or PickupKind.Rockets or PickupKind.Firebombs))
+                    throw new InvalidOperationException("Autoplay missed a special weapon pack on the secret room route.");
+                if (!sawStrands || lastSquelch < 0)
+                    throw new InvalidOperationException("Missing strands or squelch audio.");
+                if (firebombs == 0) throw new InvalidOperationException("Autoplay never used a firebomb.");
+                Console.WriteLine($"Autoplay cleared Level 1 in {game.Tick} ticks with {game.Health} health, " +
+                                  $"{game.Grenades} grenades, {game.Rockets} rockets and {game.Firebombs} firebombs left. Fired {shots} shots.");
+            }
+            if (cheats.Speed && !game.HasSpeed)
+                throw new InvalidOperationException("Missed the speed pickup on the first ramp.");
+            if (cheats.Invincible && game.Health != Factory.MaxHealth)
+                throw new InvalidOperationException("Lost health with IDDQD enabled.");
+            var loadout = game.Weapons;
+            FinishReport();
+            if (game.AutoPlaying != autoPlay || game.Level != FactoryArt.LevelTwo || game.Melting)
+                throw new InvalidOperationException("Level 1 did not lead into Level 2.");
+            if (game.Weapons != loadout || game.Devices.Pickups.Count(p => p.Kind == PickupKind.Speed) != 1)
+                throw new InvalidOperationException("Level 2 lost the loadout or duplicated the speed pickup.");
+        }
+
         if (autoPlay)
         {
-            if (game.Devices.Pickups.Any(p => !p.Collected && p.Kind is PickupKind.Grenades or PickupKind.Rockets or PickupKind.Firebombs))
-                throw new InvalidOperationException("Autoplay missed a special weapon pack on the secret room route.");
-            if (!sawStrands || lastSquelch < 0)
-                throw new InvalidOperationException("Missing strands or squelch audio.");
-            if (firebombs == 0) throw new InvalidOperationException("Autoplay never used a firebomb.");
-            Console.WriteLine($"Autoplay reached the exit in {game.Tick} ticks with {game.Health} health, " +
-                              $"{game.Grenades} grenades, {game.Rockets} rockets and {game.Firebombs} firebombs left. Fired {shots} shots.");
+            PlayToExit();
+            if (!game.Won || game.Transfers != 4)
+                throw new InvalidOperationException($"Level 2 ended at {game.X:F0},{game.Y:F0} with {game.Health} HP on tick {game.Tick}.");
+            Console.WriteLine($"Autoplay cleared Level 2 in {game.Tick} ticks with {game.Health} health and {game.Transfers} transfers.");
+            FinishReport();
         }
-        if (cheats.Speed && !game.HasSpeed)
-            throw new InvalidOperationException("Missed the speed pickup on the first ramp.");
-        if (cheats.Invincible && game.Health != Factory.MaxHealth)
-            throw new InvalidOperationException("Lost health with IDDQD enabled.");
-        for (int i = 0; i < 15 * 60 && (game.Won || game.Melting); i++) Advance();
+        else
+        {
+            // Climb through the first tread and check that both directions work.
+            double landing = game.Y;
+            game.SetKey(Key.Up, true);
+            for (int i = 0; i < 96; i++) game.Update(1.0 / 60);
+            game.SetKey(Key.Up, false);
+            if (!game.Grounded || game.Y > landing - 200)
+                throw new InvalidOperationException("Blocked at the top of the opening ladder.");
+            game.CopyFrame(frame);
+            game.SetKey(Key.Down, true);
+            for (int i = 0; i < 96; i++) game.Update(1.0 / 60);
+            game.SetKey(Key.Down, false);
+            if (!game.Grounded || Math.Abs(game.Y - landing) > 5)
+                throw new InvalidOperationException("Could not climb back to the first save station.");
+            Tap(Key.Escape);
+        }
         if (stream) File.WriteAllText(path + ".frames", recordingTick.ToString());
-        if (game.Ended || game.Melting || !game.AutoPlaying)
+        if (game.Ended || game.Melting || !game.AutoPlaying || game.Level != FactoryArt.Campaign)
             throw new InvalidOperationException("The level report did not return to the demo.");
         Tap(Key.R);
         if (!game.OnTitle) throw new InvalidOperationException("Demo did not return to the menu.");
@@ -268,12 +314,23 @@ internal static class PlayCheck
         game.SetGamepadKey(Key.LeftCtrl, false);
         if (game.Rockets != 0) throw new InvalidOperationException("Sustained controller fire failed.");
         RunTo(3410);
+        if (!game.HasSpeed || game.SpeedActive) throw new InvalidOperationException("Training speed pickup failed.");
+        double start = game.X;
+        Tap(Key.Right);
+        Wait(6);
+        game.SetKey(Key.Right, true);
+        Wait(45);
+        if (!game.SpeedActive || game.X - start < 280)
+            throw new InvalidOperationException("Double tap failed to start the training sprint.");
+        game.SetKey(Key.Right, false);
+        if (game.SpeedActive) throw new InvalidOperationException("Releasing Right didn't stop the sprint.");
+        RunTo(game.Devices.Exit.X);
         Tap(Key.Down);
         Wait(100);
         game.CopyFrame(pixels);
         if (!game.OnTitle || game.Training) throw new InvalidOperationException("Training exit failed.");
         Tap(Key.Enter);
-        if (game.Training || game.AutoPlaying || game.Difficulty != Difficulty.Hard || game.Rockets != 0 ||
+        if (game.Training || game.AutoPlaying || game.Difficulty != Difficulty.Hard || game.Rockets != 0 || game.HasSpeed ||
             game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Level != FactoryArt.Campaign)
             throw new InvalidOperationException("Training state carried into campaign.");
     }

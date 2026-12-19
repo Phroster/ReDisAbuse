@@ -262,7 +262,7 @@ internal sealed class Ant
         if (m_spawn.Links.Length == 0)
             return Math.Abs(game.X - X) < 260 && game.Y > Y;
         var sensor = Map.Linked(m_spawn);
-        return sensor.Senses(game.X, game.Y) || game.Devices.PickupsCollected(sensor);
+        return game.Devices.Enabled(sensor) || sensor.Senses(game.X, game.Y) || game.Devices.PickupsCollected(sensor);
     }
 
     public void Update(Factory game)

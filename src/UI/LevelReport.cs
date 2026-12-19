@@ -17,23 +17,26 @@ internal sealed class LevelReport
     private readonly int[] m_background = new int[Width * Height];
     private readonly (string Label, int Value, int Total)[] m_rows;
     private int m_age;
+    private readonly string m_heading;
 
     public LevelReport(Factory game, int elapsedTicks)
     {
+        m_heading = game.Level == FactoryArt.LevelTwo ? "LEVEL 02 / FACTORY" : "LEVEL 01 / FACTORY";
         var devices = game.Devices;
         var secrets = devices.Secrets();
-        int enemies = FactoryArt.Map.Objects.Sum(o => o.Kind switch
+        int enemies = game.Level.Objects.Sum(o => o.Kind switch
         {
-            "ANT_ROOF" or "HIDDEN_ANT" or "SPRAY_GUN" => 1,
+            "ANT_ROOF" or "HIDDEN_ANT" or "SPRAY_GUN" or "TRACK_GUN" or "JUGGER" or "ROB1" => 1,
             "ANT_CRACK" => o.SpawnCount,
             _ => 0
         });
-        int kills = game.Ants.Count(a => a.Health == 0) + devices.Turrets.Count(g => g.Health == 0);
+        int kills = game.Ants.Count(a => a.Health == 0) + devices.Turrets.Count(g => g.Health == 0) +
+                    devices.Robots.Count(r => r.Health == 0);
         m_rows =
         [
             ("KILLS", kills, enemies),
             ("ITEMS", devices.Pickups.Count(p => p.Collected), devices.Pickups.Length),
-            ("SECRETS", secrets.Found, secrets.Total),
+            .. secrets.Total > 0 ? new[] { ("SECRETS", secrets.Found, secrets.Total) } : [],
             ("TIME", elapsedTicks / 60, 0)
         ];
     }
@@ -77,7 +80,7 @@ internal sealed class LevelReport
         return f.Pixels;
     }
 
-    private static void Panel(PixelSurface f, int x, int y)
+    private void Panel(PixelSurface f, int x, int y)
     {
         // Cut steel corners, an inset display and diagonal warning stripes.
         for (int row = 0; row < PanelHeight; row++)
@@ -95,7 +98,7 @@ internal sealed class LevelReport
         }
         f.Rect(x + 12, y + 91, PanelWidth - 24, 2, 0x03090c);
         f.Rect(x + 12, y + PanelHeight - 11, PanelWidth - 24, 1, 0x425557);
-        f.Text(x + 29, y + 21, "LEVEL 01 / FACTORY", 2, 0x95b6b6);
+        f.Text(x + 29, y + 21, m_heading, 2, 0x95b6b6);
         f.Text(x + 28, y + 49, "LEVEL CLEAR", 6, 0x030708);
         f.Text(x + 28, y + 46, "LEVEL CLEAR", 6, White);
         for (int i = 0; i < 5; i++)

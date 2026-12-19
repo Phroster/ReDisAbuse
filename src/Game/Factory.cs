@@ -18,7 +18,8 @@ internal sealed class Factory : IGameSession
     public const int BootInset = 6;
     internal LevelMap Level { get; private set; } = Campaign;
     public bool UsingGamepad { get; private set; }
-    public bool Training => Level != Campaign;
+    public bool Training => Level == TrainingCourse.Map;
+    public bool Climbing { get; private set; }
     private readonly FloorFireMode m_fireMode;
     private readonly Cheats m_cheats;
     private bool m_invincible;
@@ -47,6 +48,7 @@ internal sealed class Factory : IGameSession
     private TitleScreen m_title;
     private Difficulty m_preferred;
     private int m_halfDamage;
+    private int m_nextLavaHit;
     public Difficulty Difficulty { get; private set; }
     public bool OnTitle => m_title != null;
     private const double ReportMeltSeconds = 70.0 / 60;
@@ -75,12 +77,14 @@ internal sealed class Factory : IGameSession
     private int m_runDistance;
     private int m_lastLanding, m_nextSpark, m_nextFault, m_fault;
     private bool m_fireRequested, m_mouseDown, m_rightMouseDown;
+    private Key m_lastMoveKey, m_runKey;
+    private int m_lastMoveTick;
     private int m_speedTicks;
     private readonly (int X, int Y)[] m_trail = new (int, int)[4];
     public bool HasSpeed { get; private set; }
     // DTC.Core sends the east face button as Tab on the gamepad input channel.
     public bool SpeedActive => HasSpeed && !Ended && !InTransit &&
-        (m_rightMouseDown || m_keys.Contains(Key.E) || m_pad.Contains(Key.Tab));
+        (m_runKey != Key.None || m_rightMouseDown || m_keys.Contains(Key.E) || m_pad.Contains(Key.Tab));
     public ReadOnlySpan<(int X, int Y)> SpeedTrail => m_trail.AsSpan(0, Math.Min(m_speedTicks, m_trail.Length));
     public Weapons Weapons { get; private set; }
     public List<SpecialShot> Explosives { get; } = [];
@@ -137,7 +141,7 @@ internal sealed class Factory : IGameSession
     public List<GutStrand> Strands { get; } = [];
 
     public Factory(bool sound, int? seed = null, FloorFireMode fireMode = FloorFireMode.Simulation,
-        bool autoPlay = false, Cheats cheats = default, string savePath = null)
+        bool autoPlay = false, Cheats cheats = default, string savePath = null, LevelMap startLevel = null)
     {
         m_cheats = cheats;
         m_fireMode = fireMode;
@@ -156,7 +160,7 @@ internal sealed class Factory : IGameSession
         FanWhirr = new SoundLoop(m_audio == null ? null : Sound("fan"));
         Breathing = new SoundLoop(m_audio == null ? null : Sound("breath"));
         SpeedMotor = new SoundLoop(m_audio == null ? null : Sound("speed"), idlePitch: 0.53f);
-        Restart(autoPlay);
+        Restart(autoPlay, level: startLevel);
     }
 
     private List<Ant> LoadAnts()
@@ -236,7 +240,7 @@ internal sealed class Factory : IGameSession
     {
         Difficulty = m_preferred = m_title.Menu.Selected;
         DifficultySettings.Write(m_savePath, Difficulty);
-        Restart(training: m_title.Menu.Training);
+        Restart(level: m_title.Menu.Training ? TrainingCourse.Map : Campaign);
     }
 
     private void KeyChange(HashSet<Key> source, Key key, bool down)
@@ -245,7 +249,11 @@ internal sealed class Factory : IGameSession
         if (!down)
         {
             source.Remove(key);
-            if (source == m_keys) m_codeKeys.Remove(key);
+            if (source == m_keys)
+            {
+                m_codeKeys.Remove(key);
+                if (key == m_runKey) m_runKey = Key.None;
+            }
             return;
         }
         // The controller sends its west face button as LeftCtrl.
@@ -281,7 +289,7 @@ internal sealed class Factory : IGameSession
         }
         if (key == Key.R || (Ended && key == Key.Enter))
         {
-            Restart(training: Training);
+            Restart(level: Level);
             source.Add(key);
             return;
         }
@@ -289,6 +297,7 @@ internal sealed class Factory : IGameSession
         if (key == Key.P)
         {
             m_code = "";
+            m_lastMoveKey = m_runKey = Key.None;
             Paused = !Paused;
             m_audio?.SetPaused(Paused);
             FieldHum.SetPaused(Paused);
@@ -299,11 +308,18 @@ internal sealed class Factory : IGameSession
         }
         if (Paused || Revival is { Rebuilding: true }) return;
         if (source == m_keys && TryCheat(key)) return;
+        if (source == m_keys && HasSpeed && !InTransit && key is Key.Left or Key.Right or Key.A or Key.D)
+        {
+            // Golden Axe's quarter-second window, measured in 60 Hz simulation ticks.
+            m_runKey = key == m_lastMoveKey && Tick - m_lastMoveTick < 15 ? key : Key.None;
+            m_lastMoveKey = key;
+            m_lastMoveTick = Tick;
+        }
         if (!InTransit && (key is Key.OemComma or Key.OemPeriod || source == m_pad && key == Key.LeftShift))
             Weapons.Cycle(this, key == Key.OemComma ? -1 : 1);
         if ((key is Key.Up or Key.W) && Grounded && Devices.LiftUnder(X, Y) is { AtBottom: true })
             m_useRequested = true;
-        else if (key is Key.Up or Key.W || (source == m_pad && key is Key.Space or Key.Enter)) m_jump = 7;
+        else if (!Climbing && (key is Key.Up or Key.W || (source == m_pad && key is Key.Space or Key.Enter))) m_jump = 7;
         if (key is Key.Down or Key.S) m_useRequested = true;
         if (source == m_pad && key == Key.LeftCtrl)
         {
@@ -384,6 +400,7 @@ internal sealed class Factory : IGameSession
     {
         m_keys.Clear();
         m_pad.Clear();
+        m_lastMoveKey = m_runKey = Key.None;
         m_codeKeys.Clear();
         m_code = "";
         m_scroll = 0;
@@ -394,12 +411,14 @@ internal sealed class Factory : IGameSession
         PointerTarget = null;
     }
 
-    private void Restart(bool autoPlay = false, Checkpoint save = null, ColumnMelt melt = null, bool training = false)
+    private void Restart(bool autoPlay = false, Checkpoint save = null, ColumnMelt melt = null,
+        LevelMap level = null, Weapons carried = null)
     {
         using var scope = new MapScope(this);
-        if (m_view == null || Training != training)
+        level ??= Campaign;
+        if (m_view == null || Level != level)
         {
-            Level = training ? TrainingCourse.Map : Campaign;
+            Level = level;
             m_view = new FactoryView();
         }
         m_title = null;
@@ -412,7 +431,8 @@ internal sealed class Factory : IGameSession
         if (autoPlay) Difficulty = Difficulty.Normal;
         else if (save != null) Difficulty = save.Difficulty;
         m_halfDamage = 0;
-        m_auto = autoPlay ? new AutoPlayer() : null;
+        m_nextLavaHit = 0;
+        m_auto = autoPlay ? new AutoPlayer(level) : null;
         m_invincible = m_cheats.Invincible;
         m_endTime = 0;
         Paused = false;
@@ -443,7 +463,7 @@ internal sealed class Factory : IGameSession
         Health = MaxHealth;
         Tracks = new BootTracks();
         WallBlood = new WallBlood();
-        Weapons = save?.Weapons ?? new Weapons();
+        Weapons = save?.Weapons ?? carried ?? new Weapons();
         m_view.Hud.Update(this, reset: true);
         if (save == null && m_cheats.FullAmmo) Weapons.Refill();
         Facing = save?.Facing ?? 1;
@@ -478,11 +498,15 @@ internal sealed class Factory : IGameSession
         m_messageTick = Tick;
     }
 
+    private string SavePath(LevelMap map) => map == LevelTwo && m_savePath != null
+        ? Path.Combine(Path.GetDirectoryName(m_savePath) ?? "", "level02.sav")
+        : m_savePath;
+
     private void Save(MapObject station)
     {
         try
         {
-            Checkpoint.Write(m_savePath, this, station);
+            Checkpoint.Write(SavePath(Level), this, station);
             CanRestore = true;
             Message("SAVED");
             Play("saved", 0.7f, station.X);
@@ -495,12 +519,16 @@ internal sealed class Factory : IGameSession
 
     private void Restore()
     {
-        if (ReadCheckpoint() is { } save) Restart(save: save);
+        var map = AutoPlaying ? Campaign : Level;
+        if (AutoPlaying && m_savePath != null &&
+            File.GetLastWriteTimeUtc(SavePath(LevelTwo)) > File.GetLastWriteTimeUtc(m_savePath))
+            map = LevelTwo;
+        if (ReadCheckpoint(map) is { } save) Restart(save: save, level: map);
     }
 
-    private Checkpoint ReadCheckpoint()
+    private Checkpoint ReadCheckpoint(LevelMap map)
     {
-        if (!File.Exists(m_savePath))
+        if (!File.Exists(SavePath(map)))
         {
             CanRestore = false;
             Message("NO SAVE");
@@ -508,7 +536,9 @@ internal sealed class Factory : IGameSession
         }
         try
         {
-            return Checkpoint.Read(m_savePath, m_fireMode);
+            // Checkpoint device and actor IDs are local to their own map.
+            using var scope = new MapScope(map);
+            return Checkpoint.Read(SavePath(map), m_fireMode);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -526,8 +556,8 @@ internal sealed class Factory : IGameSession
         if (Death != null && (m_endTime += elapsed) >= 3.5)
         {
             var melt = new ColumnMelt(Width, Height, m_view.Draw(this), DeathMeltSeconds);
-            var save = !AutoPlaying && CanRestore ? ReadCheckpoint() : null;
-            Restart(AutoPlaying, save, melt, Training);
+            var save = !AutoPlaying && CanRestore ? ReadCheckpoint(Level) : null;
+            Restart(AutoPlaying, save, melt, Level);
             return;
         }
         m_clock.Advance(elapsed);
@@ -541,7 +571,11 @@ internal sealed class Factory : IGameSession
             if (Won)
             {
                 if (!m_report.Advance(this)) continue;
-                Restart(autoPlay: true, melt: new ColumnMelt(Width, Height, m_report.Draw(), ReportMeltSeconds));
+                var transition = new ColumnMelt(Width, Height, m_report.Draw(), ReportMeltSeconds);
+                if (Level == Campaign)
+                    Restart(AutoPlaying, melt: transition, level: LevelTwo, carried: Weapons);
+                else
+                    Restart(autoPlay: true, melt: transition);
                 break;
             }
             if (m_melt != null)
@@ -684,7 +718,7 @@ internal sealed class Factory : IGameSession
         }
         else m_speedTicks = 0;
         int oldX = (int)X, oldY = (int)Y;
-        MovePlayer(use);
+        MovePlayer(use, move);
         if (Strands.Count > 0)
         {
             var wake = new SteamWake((int)X, (int)Y - 26, (int)X - oldX, (int)Y - oldY, false);
@@ -730,6 +764,7 @@ internal sealed class Factory : IGameSession
             if (ant.Active)
                 Stir(new SteamWake(ant.X, ant.CentreY, ant.X - x, ant.Y - y, Projectile: false));
         }
+        foreach (var robot in Devices.Robots) robot.Update(this);
         if (!Ended) UpdateTurrets();
         Debris.RemoveAll(m_updateDebris);
         foreach (var pickup in Devices.Pickups) pickup.Update(this);
@@ -739,6 +774,19 @@ internal sealed class Factory : IGameSession
         GutStrand.UpdateAll(Strands, Devices, (int)Camera, (int)CameraY);
         m_view.UpdateSteam(this, (float)travel);
         if (Death != null || InTransit) return;
+        foreach (var robot in Devices.Robots)
+        {
+            if (robot.RollerHits(X, Y))
+            {
+                HurtPlayer(5);
+                if (Death != null) return;
+            }
+            if (!robot.Active || Math.Abs(Y - robot.Y) > 52 || Math.Abs(X - robot.BodyX) > robot.Reach) continue;
+            int away = X < robot.BodyX ? -1 : 1;
+            if (Fits((int)X + away * 5, (int)Y)) X += away * 5;
+        }
+        UpdateLavaDamage();
+        if (Death != null) return;
         foreach (var ant in Ants)
         {
             if (!ant.Active || ant.Burning || Hit > 0 || Math.Abs(X - ant.X) >= 40) continue;
@@ -775,6 +823,22 @@ internal sealed class Factory : IGameSession
         }
     }
 
+    private void UpdateLavaDamage()
+    {
+        // Adjacent tiles form one pool. Only leaving the lava resets the timer.
+        foreach (var lava in Devices.Lava)
+        {
+            if (Math.Abs(X - lava.X) >= 32 || Y < lava.Y - 24 || Y > lava.Y + 50) continue;
+            if (Tick >= m_nextLavaHit && Hit == 0 && Revival == null)
+            {
+                HurtPlayer(6);
+                m_nextLavaHit = Tick + 80;
+            }
+            return;
+        }
+        m_nextLavaHit = 0;
+    }
+
     private void UpdateTurrets()
     {
         // Mix overlapping reports so a whole bank doesn't drown out the player.
@@ -783,9 +847,13 @@ internal sealed class Factory : IGameSession
         {
             if (gun.Update(this) is not { } shot) continue;
             EnemyShots.Add(shot);
-            if (Math.Abs(gun.X - X) > Width / 2 + 80 ||
-                Math.Abs(gun.Y - Y) > Height / 2 + 100) continue;
-            totalX += gun.X;
+        }
+        // Hear nearby muzzles immediately. For more distant guns, wait until
+        // their round reaches the edge of the view, even after a camera move.
+        foreach (var shot in EnemyShots)
+        {
+            if (!shot.ReportDue(this)) continue;
+            totalX += shot.X;
             count++;
         }
         if (count == 0 || Tick < m_nextTurretSound) return;
@@ -851,7 +919,7 @@ internal sealed class Factory : IGameSession
         foreach (var field in Fires) field.Update();
         Fires.RemoveAll(field => !field.Active);
         int existing = Shots.Count;
-        Weapons.Update(this, fire);
+        Weapons.Update(this, fire && !Climbing);
         for (int i = Explosives.Count - 1; i >= 0; i--)
         {
             var shot = Explosives[i];
@@ -885,8 +953,9 @@ internal sealed class Factory : IGameSession
 
     private void Place(MapObject point)
     {
+        Climbing = false;
         X = point.X;
-        Y = point.Y - (point.Kind == "TELE2" ? 32 : 0);
+        Y = point.Y - (point.Kind == "TELE2" ? Teleport.PadHeight : 0);
         while (Y > 0 && !Map.Fits((int)X, (int)Y)) Y--;
         CombatLeft = Math.Clamp(X - StandardWidth / 2, 0, Map.Width - StandardWidth);
         CameraY = Math.Clamp(Y - Height * 0.57, 0, Map.Height - Height);
@@ -968,7 +1037,42 @@ internal sealed class Factory : IGameSession
         }
     }
 
-    private void MovePlayer(bool use)
+    private bool Climb(int move)
+    {
+        int vertical = m_auto?.Vertical ?? ((Held(Key.Down) || Held(Key.S) ? 1 : 0) - (Held(Key.Up) || Held(Key.W) ? 1 : 0));
+        if (Climbing || vertical != 0 && move == 0)
+        {
+            foreach (var (ladder, end) in Devices.Ladders)
+            {
+                if (X < ladder.X - 6 || X > end.X + 6 || Y < ladder.Y - 20 || Y > end.Y + 22) continue;
+                int centre = (ladder.X + end.X) / 2;
+                int top = ladder.Y;
+                // A ladder can pass through a solid tread. Leave it only when
+                // both feet and the entire standing pose have cleared that tread.
+                while (top > ladder.Y - 70 && !Map.Fits(centre, top)) top--;
+                while (top < ladder.Y + 16 && Fits(centre, top + 1)) top++;
+                if (top == ladder.Y + 16) top = ladder.Y;
+                if (vertical < 0 && Y <= top || vertical > 0 && Y >= end.Y ||
+                    vertical == 0 && (Y < top || Y > end.Y)) continue;
+                if (move != 0 && Fits((int)X, (int)Y)) break;
+                int next = Math.Clamp((int)Y + vertical * 3, top, end.Y);
+                // Climb through the hatch from underneath, but stand on its lid
+                // until the switch above the ladder releases it.
+                if (vertical > 0 && Devices.Blocks(centre, next)) break;
+                X = centre;
+                Y = next;
+                Grounded = false;
+                m_speed = m_rise = 0;
+                m_jump = m_grace = 0;
+                Climbing = next > top && next < end.Y;
+                return true;
+            }
+        }
+        Climbing = false;
+        return false;
+    }
+
+    private void MovePlayer(bool use, int move)
     {
         double previousY = Y;
         foreach (var lift in Devices.Lifts)
@@ -986,6 +1090,27 @@ internal sealed class Factory : IGameSession
                 // Hold a direction to walk off at the next stop, or jump off early.
                 if (m_jump == 0) m_speed = 0;
             }
+        }
+
+        if (Climb(move)) return;
+        if (Devices.SpringAt(X, Y) is { } spring)
+        {
+            m_rise = Math.Min(0, m_rise) + spring.JumpY * 0.5;
+            m_jump = m_grace = 0;
+            Grounded = false;
+            Play("grate2", 0.65f, X);
+        }
+        // A jet pushes the suit in addition to the player's own movement.
+        foreach (var pusher in Devices.Pushers)
+        {
+            var jet = Get("push1");
+            if (X < pusher.X - jet.Anchor - 8 || X > pusher.X - jet.Anchor + jet.Width + 8 ||
+                Y < pusher.Y - jet.Height || Y > pusher.Y + 54) continue;
+            // Feather the flow where only the top of the helmet catches it.
+            // Full thrust here can repeatedly shove the boots back onto a ledge.
+            double overlap = Math.Min(1, (pusher.Y + 54 - Y) / 16);
+            double pushed = X + pusher.Direction * pusher.State * 0.5 * overlap;
+            if (Fits((int)pushed, (int)Y)) X = pushed;
         }
 
         // Fast power advances the player twice. The lift and the rest of the room
@@ -1052,13 +1177,36 @@ internal sealed class Factory : IGameSession
         foreach (var lift in Devices.Lifts)
         {
             int delta = firstPass ? lift.DeltaY : 0;
-            if (!lift.Over(X) || previousY > lift.Y - delta || target < lift.Y ||
-                !Fits((int)X, lift.Y)) continue;
+            // The last short lift is 120 pixels above its pit. At the apex
+            // of a normal jump the boot inset just overlaps its front lip.
+            bool atLip = Level == LevelTwo && m_rise is >= 0 and < 1 && previousY <= lift.Y + BootInset;
+            if (!lift.Over(X) || (previousY > lift.Y - delta && !atLip) ||
+                target < lift.Y || !Fits((int)X, lift.Y)) continue;
             target = lift.Y;
             fallSpeed = Math.Clamp(fallSpeed - delta, 0, 14);
             landed = onLift = true;
             m_rise = 0;
             break;
+        }
+        // Jump through a raised pad and land on its glowing disc. Recessed
+        // pads already have a walkable floor covering their base.
+        foreach (var pad in Devices.Portals)
+        {
+            if (pad.Kind != "TELE2" || Math.Abs(X - pad.X) > Get("pad").Width / 2) continue;
+            int surface = pad.Y - Teleport.PadHeight;
+            if (previousY > surface || target < surface || Map.Solid(pad.X, pad.Y)) continue;
+            target = surface;
+            landed = true;
+            m_rise = 0;
+        }
+        foreach (var stepTile in Devices.Steps)
+        {
+            int surface = stepTile.Y + 2 - Get("step").Height;
+            if (!Devices.Enabled(Map.Linked(stepTile)) || Math.Abs(X - stepTile.X) > 30 ||
+                previousY > surface || target < surface) continue;
+            target = surface;
+            landed = true;
+            m_rise = 0;
         }
         Y = target;
         if (landed)

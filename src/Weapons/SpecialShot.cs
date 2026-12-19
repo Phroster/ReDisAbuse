@@ -9,6 +9,7 @@ internal sealed class SpecialShot
     private static readonly Sprite[] Spin = Sequence("grenade", 1, 8);
     private readonly MovingFire m_flame;
     private readonly PickupKind m_kind;
+    private readonly bool m_hostile;
     private int Damage => Weapons.Damage(m_kind);
     private readonly Vector2 m_tip;
     private Vector2 m_position, m_velocity;
@@ -20,6 +21,15 @@ internal sealed class SpecialShot
     public LightSource Light => m_kind == PickupKind.Grenades
         ? new(X, Y, 44, 34, new Vector3(0.7f, 0.18f, 0.05f))
         : new(X, Y, 106, 85, new Vector3(1.35f, 0.62f, 0.14f), 0xff9125);
+
+    public SpecialShot(int x, int y, Vector2 velocity)
+    {
+        m_kind = PickupKind.Grenades;
+        m_position = new Vector2(x, y);
+        m_velocity = velocity;
+        m_hostile = true;
+        m_age = 1;
+    }
 
     public SpecialShot(Factory game, PickupKind kind)
     {
@@ -56,6 +66,9 @@ internal sealed class SpecialShot
                 return Explode(game);
             }
             m_position = next;
+            if (m_hostile && Math.Abs(game.X - X) < 14 && Y > game.Y - 52 && Y < game.Y)
+                return Explode(game);
+            if (!m_hostile && game.Devices.RobotAt(X, Y) != null) return Explode(game);
             if (game.Devices.TurretAt(X, Y) != null || game.Devices.RockAt(X, Y) != null) return Explode(game);
             foreach (var ant in game.Ants)
                 if (ant.Active && ant.Contains(X, Y, game.Tick)) return Explode(game, ant);
@@ -88,6 +101,8 @@ internal sealed class SpecialShot
             }
             foreach (var gun in game.Devices.Turrets)
                 if (gun.Active) Consider(gun.TargetX, gun.TargetY);
+            foreach (var robot in game.Devices.Robots)
+                if (robot.CanLockOn(game.Devices)) Consider(robot.X, robot.CentreY);
             direction = Vector2.Normalize(Vector2.Lerp(direction, desired, 0.16f));
 
             void Consider(int x, int y)
@@ -143,6 +158,19 @@ internal sealed class SpecialShot
         m_trail.Ignite(X, Y, radius / 10f);
         game.ShakeCocoons(X, Y, radius / 100f);
         game.Sparks.Add(new SparkBurst(X, Y, game.Tick));
+        if (m_hostile)
+        {
+            float distance = Vector2.Distance(m_position, new Vector2((int)game.X, (int)game.Y - 24));
+            if (distance < radius && game.ClearPath(X, Y, (int)game.X, (int)game.Y - 24))
+                game.HurtPlayer(Math.Max(1, (int)(Damage * (1 - distance / radius))));
+        }
+        else foreach (var robot in game.Devices.Robots)
+        {
+            if (!robot.Active) continue;
+            float distance = robot.Contains(X, Y) ? 0 : Vector2.Distance(m_position, new Vector2(robot.X, robot.CentreY));
+            if (distance < radius && (distance == 0 || game.ClearPath(X, Y, robot.X, robot.CentreY)))
+                robot.Damage(game, (int)(Damage * (1 - distance / radius)));
+        }
         foreach (var rock in game.Devices.Rocks)
         {
             if (rock.Broken) continue;

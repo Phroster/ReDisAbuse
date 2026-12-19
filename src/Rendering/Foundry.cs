@@ -19,6 +19,8 @@ internal sealed class Foundry
     private readonly Sprite[] m_gate = Sequence("door", 1, 6);
     private readonly Sprite[] m_portal = Sequence("portal", 1, 5);
     private readonly Sprite[] m_beam = Sequence("beam", 1, 5);
+    private readonly Sprite[] m_push = Sequence("push", 1, 5);
+    private readonly Sprite[] m_lava = Sequence("lava", 1, 15);
     private readonly AmbientOcclusion m_occlusion;
 
     // Centre each grille on the ceiling lip. Stagger the blades and their light together.
@@ -47,8 +49,8 @@ internal sealed class Foundry
         var scroll = Map.Scroll;
         int bx = x * scroll[0] / scroll[1], by = y * scroll[2] / scroll[3];
         frame.Rect(0, 0, Width, Height, 0x0b111b);
-        for (int j = by / 60; j * 60 < by + Height; j++)
-        for (int i = bx / 120; i * 120 < bx + Width; i++)
+        for (int j = by / 60; j < Map.Background.Length && j * 60 < by + Height; j++)
+        for (int i = bx / 120; i < Map.Background[j].Length && i * 120 < bx + Width; i++)
             if (m_city.TryGetValue(Map.Background[j][i], out var tile))
                 tile.Draw(frame, i * 120 - bx, j * 60 - by);
 
@@ -81,6 +83,11 @@ internal sealed class Foundry
                 "SWITCH" or "SWITCH_ONCE" => Get(game.Devices.Enabled(obj) ? "switch_on1" : "switch_off1"),
                 "SWITCH_DOOR" => m_gate[5 - game.Devices.Frame(obj)],
                 "TP_DOOR" => m_portal[game.Devices.Frame(obj)],
+                "SPRING" => Get(game.Devices.Frame(obj) > 0 ? "spri1" : "spri4"),
+                "PUSHER" => m_push[game.Tick / 4 % m_push.Length],
+                "LAVA" => m_lava[game.Tick / 4 % m_lava.Length],
+                "INDICATOR" => Get(game.Devices.Enabled(Map.Linked(obj)) ? "indicator1" : "indicator0"),
+                "STEP" when game.Devices.Enabled(Map.Linked(obj)) => Get("step"),
                 "TELE2" => Get("pad"),
                 "NEXT_LEVEL" => Get("end_port2"),
                 "NEXT_LEVEL_TOP" => Get("end_port1"),
@@ -89,8 +96,9 @@ internal sealed class Foundry
             };
             if (sprite == null) continue;
             int top = obj.Y - sprite.Height + 2;
-            if (obj.Kind != "TELE_BEAM") m_occlusion.AddFixture(sprite, obj.X - sprite.Anchor, top);
-            sprite.DrawFigure(frame, u, top - y, false);
+            if (obj.Kind != "TELE_BEAM")
+                m_occlusion.AddFixture(sprite, obj.X - (obj.Direction < 0 ? sprite.Width - sprite.Anchor : sprite.Anchor), top);
+            sprite.DrawFigure(frame, u, top - y, obj.Direction < 0);
             if (obj.Kind != "RESTART_POSITION") continue;
             ScanHand(frame, u - sprite.Anchor + 14, top - y + 44, (game.Tick + obj.X) % 300);
 
@@ -111,17 +119,20 @@ internal sealed class Foundry
         }
 
         Lighting.Apply(frame, game, m_occlusion);
+        foreach (var pool in game.Devices.Lava)
+            LavaBubbles.Draw(frame, pool, pool.X - x, pool.Y - y - m_lava[0].Height + 2, game.Tick);
         if (game.Difficulty == Difficulty.Easy) game.Devices.Terrain.DrawHints(frame, x, y, game.Tick);
         foreach (var fan in Fans) fan.DrawLight(frame, game.Devices.Terrain, x, y, game.Tick);
         foreach (var field in game.Devices.Fields) field.Draw(frame, x, y, game.Tick);
         foreach (var portal in game.Devices.Portals)
             frame.Glow(portal.X - x, portal.Y - y - 28, 79, 68, 0x56f5ef, 64);
+        Teleport.DrawExitParticles(frame, game, game.Devices.Exit.X - x, game.Devices.Exit.Y - y);
         foreach (var gate in game.Devices.Gates)
         {
             int open = game.Devices.Frame(gate);
             if (open == 0) continue;
-            // The near end of the sloping sill is 14 pixels right of the door anchor.
-            int u = gate.X - x + 14, v = gate.Y - y - 17;
+            // The near end of the sloping sill follows the facing of the door.
+            int u = gate.X - x + gate.Direction * 14, v = gate.Y - y - 17;
             frame.Glow(u, v, 70, 40, 0xffb526, (byte)(open * 12));
             frame.Glow(u, v, 26, 10, 0xffdf73, (byte)(open * 15));
         }

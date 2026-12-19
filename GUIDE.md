@@ -8,11 +8,11 @@ Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-scree
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
-Leave the title alone for eight seconds to watch the live demo on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
+Leave the title alone for eight seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
 
 ## Training
 
-Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Press Down at the exit to return to the menu with **Start Game** selected.
+Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Collect the lightning bolt and double-tap **Right** or **D**, holding the second press to sprint down the final corridor. Press Down at the exit to return to the menu with **Start Game** selected.
 
 Training uses your chosen difficulty. Death or R restarts the course, and Esc returns to the menu. Training leaves the campaign checkpoint alone and ignores F9.
 
@@ -24,7 +24,7 @@ Stand by a hand scanner and press **Down** or **S** to save. All three stations 
 
 After a death the scanner rebuilds you automatically, with 100 HP, your saved ammunition, level progress and difficulty. Older saves load on Normal. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
 
-**Esc** returns to the demo. **F9** loads your last checkpoint, even after closing and reopening the game. The file is stored in the local application data folder under `Disabuse/level01.sav`.
+**Esc** returns to the demo. **F9** loads your last checkpoint, even after closing and reopening the game. The game keeps separate `level01.sav` and `level02.sav` files under `Disabuse` in local application data. During play, F9 loads the current level’s checkpoint. At the title or in the demo, it loads the newest one.
 
 ## Health and weapons
 
@@ -56,6 +56,12 @@ In the lower corridor, three force fields close behind you. Cross the deck to th
 
 Five spiked balls guard the exit. Keep running to get underneath them before they land, or back up and shoot them apart. Watch out for the smaller pieces.
 
-When you teleport out, the game counts up your kills, pickups, secrets and time. Kills include ants and turrets destroyed by traps or crossfire. There are five secrets to uncover. The screen then melts away to reveal the next demo. A little nod to DOOM.
+When you teleport out, the game counts up your kills, pickups, secrets and time. Kills include ants and turrets destroyed by traps or crossfire. There are five secrets to uncover. The screen then melts away to reveal Level 2. A little nod to DOOM.
 
-See the [Level 1 checklist](TODO.md) for outstanding work.
+## Into Level 2
+
+After the results screen, you take your weapons and remaining ammo into the next level. There’s a save station to your right and a ladder to your left. Stand at the ladder and hold **W** or **Up** to climb. The switch above the starting room opens both shutters below.
+
+The dark green lightning bolt beside your health turns bright green when you pick up super speed. Double-tap **Left**, **Right**, **A** or **D** and hold the second press to run twice as fast and jump higher. Release to slow down. You can also hold **E**, the **right mouse button** or the **east controller button** for a boost, even when jumping from a standstill. The bolt glows yellow while the boost is active.
+
+See the [project checklist](TODO.md) for outstanding work.

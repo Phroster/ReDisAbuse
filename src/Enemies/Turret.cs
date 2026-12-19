@@ -88,6 +88,11 @@ internal sealed class Turret
             return null;
         }
 
+        if (m_mount.Kind == "TRACK_GUN")
+        {
+            int angle = (int)Math.Round(Math.Atan2(Y - game.Y + 24, game.X - X) * 180 / Math.PI);
+            m_angle = Math.Clamp((angle + 360) % 360, m_mount.StartAngle, m_mount.EndAngle);
+        }
         int step = m_forward ? m_mount.AngleStep : -m_mount.AngleStep;
         m_angle = Math.Clamp(m_angle + step, m_mount.StartAngle, m_mount.EndAngle);
         m_timer = game.ShotDelay(NextDelay(game.Tick, Period / 4));

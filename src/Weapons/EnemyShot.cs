@@ -11,6 +11,7 @@ internal sealed class EnemyShot
     private readonly bool m_orange, m_turret;
     private readonly int m_lifetime;
     private int m_speed, m_age;
+    private bool m_reportPending;
     public Vector2 Velocity => m_direction * (m_speed * 0.5f);
     public LightSource Light => m_orange
         ? new(X, Y, 92, 84, new Vector3(1.18f, 0.27f, 0.08f), 0xff4920)
@@ -32,10 +33,21 @@ internal sealed class EnemyShot
         m_position = new Vector2(x, y);
         m_direction = direction;
         m_turret = true;
+        m_reportPending = true;
         m_orange = orange;
         // fire_object selects the round by gun type, ignoring spray.bullet_speed.
         m_speed = orange ? 6 : 15;
         m_lifetime = (orange ? 40 : 6) * 4;
+    }
+
+    public bool ReportDue(Factory game)
+    {
+        if (!m_reportPending) return false;
+        int margin = m_age == 0 ? 80 : 12;
+        if (X < game.Camera - margin || X >= game.Camera + Factory.Width + margin ||
+            Y < game.CameraY - margin || Y >= game.CameraY + Factory.Height + margin) return false;
+        m_reportPending = false;
+        return true;
     }
 
     public bool Move(Factory game)

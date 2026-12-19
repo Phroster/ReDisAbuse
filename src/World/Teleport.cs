@@ -13,6 +13,7 @@ namespace Disabuse;
 internal sealed class Teleport
 {
     public const int Crossing = 22;
+    public const int PadHeight = 32;
     private const int Fade = 48, Cyan = 0x47faff, White = 0xe4ffff;
     private static readonly Sprite[] Beams = FactoryArt.Sequence("beam", 1, 5);
     private readonly MapObject m_source;
@@ -35,7 +36,8 @@ internal sealed class Teleport
     {
         m_source = portal;
         // The exit's link is its overhead fixture. The pressure wave stays here.
-        Destination = IsExit ? portal : game.Devices.Portal(portal.Links[0]);
+        Destination = IsExit ? portal : FactoryArt.Map.Linked(portal);
+        if (Destination.Kind == "TELE2") Destination = game.Devices.Portal(Destination.Id);
         FactoryView.Pose(game, new PlayerPose(game), m_pose);
         int first = Array.FindIndex(m_pose.Pixels, p => p != 0);
         m_top = Math.Max(0, first / m_pose.Width);
@@ -81,6 +83,39 @@ internal sealed class Teleport
         int flash = Math.Max(0, Phase - 16);
         frame.Glow(x, y, 82, 9, White, (byte)(flash * 32));
         frame.Glow(x, y, 36, 39, Cyan, (byte)(flash * 27));
+    }
+
+    // Draw behind the player. The particles spiral towards the overhead
+    // collector, speeding up as the suit dissolves into the beam.
+    public static void DrawExitParticles(PixelSurface frame, Factory game, int x, int bottom)
+    {
+        if (game.Won || x < -64 || x >= Width + 64 || bottom < 0 || bottom >= Height + 120) return;
+        int age = game.Transfer is { IsExit: true } exit ? exit.Age : 0;
+        float fade = Math.Clamp((Crossing + 15 - age) / 15f, 0, 1);
+        if (fade == 0) return;
+        int tick = game.Tick + age * age / 12;
+        int height = game.Devices.Exit.Y - FactoryArt.Map.Linked(game.Devices.Exit).Y;
+        for (int i = 0; i < 32; i++)
+        {
+            int period = 46 + (int)(ParticleNoise.RandomUnit(i + 1) * 54);
+            int clock = tick + i * 37;
+            float t = clock % period / (float)period;
+            int seed = i + 32 * (clock / period);
+            float radius = (float)(24 + 30 * ParticleNoise.RandomUnit(seed)) * (1 - 0.78f * t);
+            float angle = i * 2.4f + t * 3.2f;
+            int u = x + (int)(MathF.Cos(angle) * radius);
+            int v = bottom - 8 - (int)(height * t + MathF.Sin(angle) * radius * 0.09f);
+            if ((uint)u >= Width || (uint)v >= Height) continue;
+            float strength = fade * Math.Min(1, 6 * Math.Min(t, 1 - t));
+            int colour = i % 3 == 0 ? White : 0x78caff;
+            int length = (i % 3 == 0 ? 2 : 1) + age / 6;
+            for (int j = 0; j < length && v + j < Height; j++)
+            {
+                ref int pixel = ref frame.Pixels[(v + j) * Width + u];
+                pixel = Blend(pixel, colour, (int)(230 * strength * (length - j) / length));
+            }
+            frame.Glow(u, v, 4, 5, 0x389aff, (byte)(93 * strength));
+        }
     }
 
     private void DrawSparks(PixelSurface frame, int x, int y)
