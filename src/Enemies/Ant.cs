@@ -352,6 +352,7 @@ internal sealed class Ant
                     Begin(Action.Diving);
                     m_rise = -5.8f;
                     m_recovery = 48;
+                    game.PlayOriginal("antslash", X, Y);
                 }
                 break;
             case Action.Aiming:

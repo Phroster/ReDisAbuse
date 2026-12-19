@@ -253,7 +253,11 @@ internal static class PlayCheck
 
         game.ShowTitle();
         Wait(210);
-        game.Pointer(100, Factory.Width == Factory.StandardWidth ? 414 : 438, true, false, true);
+        int training = Factory.Width == Factory.StandardWidth ? 406 : 422, imports = 0;
+        game.ImportRequested += () => imports++;
+        game.Pointer(100, training + 32, true, false, true);
+        if (!game.OnTitle || imports != 1) throw new InvalidOperationException("Sound import click failed.");
+        game.Pointer(100, training, true, false, true);
         if (!game.Training) throw new InvalidOperationException("Training click failed.");
         game.HurtPlayer(200);
         Wait(230);

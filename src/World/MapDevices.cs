@@ -34,6 +34,8 @@ internal sealed class MapDevices
     private readonly int[] m_openedAt = new int[Map.Objects.Length + 1];
     private readonly bool[] m_enabled = new bool[Map.Objects.Length + 1];
     private int m_gateTick = -1;
+    /// <summary>The original gave each of these its own sound. The new ones share a relay.</summary>
+    public List<(string Cue, MapObject Source)> Cues { get; } = [];
     private readonly int[][] m_releases = new int[Map.Objects.Length + 1][];
 
     public MapDevices(Random random, FloorFireMode fireMode, bool speedPickup)
@@ -346,6 +348,7 @@ internal sealed class MapDevices
     public bool Update(int tick, double x, double y, bool use, List<Ant> ants)
     {
         bool clunk = false;
+        Cues.Clear();
         foreach (var pad in m_springs)
             if (Frame(pad) > 0) m_frames[pad.Id]--;
         // A short trip through the trigger starts the trap. Its reset area is much larger.
@@ -373,6 +376,7 @@ internal sealed class MapDevices
         {
             m_enabled[button.Id] = !Enabled(button);
             m_openedAt[button.Id] = tick;
+            Cues.Add(("switch", button));
             clunk = true;
         }
         UpdateLogic(tick);
@@ -428,8 +432,11 @@ internal sealed class MapDevices
             if (open && Frame(obj) == 0)
             {
                 m_openedAt[obj.Id] = tick;
+                Cues.Add((obj.Kind == "TP_DOOR" ? "portalopen" : "door", obj));
                 clunk = true;
             }
+            else if (!open && Frame(obj) == last)
+                Cues.Add((obj.Kind == "TP_DOOR" ? "portalclose" : "door", obj));
             m_frames[obj.Id] = Math.Clamp(Frame(obj) + (open ? 1 : -1), 0, last);
         }
     }

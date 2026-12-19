@@ -21,9 +21,9 @@ internal sealed class TitleScreen
     public StartMenu Menu { get; }
     private readonly PixelSurface m_frame = new(Width, Height);
 
-    public TitleScreen(Difficulty selection)
+    public TitleScreen(Difficulty selection, Action importSounds)
     {
-        Menu = new StartMenu(selection);
+        Menu = new StartMenu(selection, importSounds);
         using var stream = typeof(TitleScreen).Assembly.GetManifestResourceStream("Disabuse.Title.png");
         using var art = SKBitmap.Decode(stream);
         using var bitmap = new SKBitmap(Width, Height, SKColorType.Bgra8888, SKAlphaType.Opaque);

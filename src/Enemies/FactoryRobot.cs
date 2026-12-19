@@ -48,6 +48,9 @@ internal sealed class FactoryRobot(MapObject source)
         if (m_age == 0 && !Awake(game.Devices)) return;
         if (Math.Abs(X - game.X) > 640 || Math.Abs(Y - game.Y) > 360) return;
         m_age++;
+        // Every sixth script tick for the cleaner, and each footfall for a walking juggernaut.
+        if (IsCleaner ? m_age % 24 == 0 : source.Frame == 0 && m_throw == 0 && m_age is 8 * 4 or 13 * 4)
+            game.PlayOriginal(IsCleaner ? "cleaner" : "stomp", X, Y);
         if (Health < source.Health)
         {
             // A damaged motor leaks occasional wisps, building to a steady trail.
@@ -81,7 +84,7 @@ internal sealed class FactoryRobot(MapObject source)
             {
                 game.Explosives.Add(new SpecialShot(X, Y - 48,
                     new Vector2(m_direction * source.JumpX, source.JumpY) * 0.5f));
-                game.Play("thump", 0.65f, X);
+                game.Play("thump", 0.65f, X, original: "throw");
             }
             if (m_throw >= Throw.Length * 4) m_age = m_throw = 0;
             return;

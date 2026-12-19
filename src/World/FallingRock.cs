@@ -61,7 +61,7 @@ internal sealed class FallingRock(MapObject source)
             game.ShakeCocoons(X, CentreY, 0.9f);
             WallDebris.Emit(game, X, CentreY, 0, true, Image, sound: false);
             game.Sparks.Add(new SparkBurst(X, CentreY, game.Tick));
-            game.Play("burst", 0.76f, X);
+            game.Play("burst", 0.76f, X, original: "rock");
             var pieces = game.Devices.Fragments;
             pieces.Add(new RockFragment(X, Y, -4, -8));
             pieces.Add(new RockFragment(X, Y, 4, -9));
@@ -82,7 +82,7 @@ internal sealed class FallingRock(MapObject source)
             if (m_speed > 3)
             {
                 game.Dust.Add(new LandingDust(X, Y + Factory.BootInset, game.Tick, m_speed / 14f));
-                game.Play("thump", m_speed / 18f, X);
+                game.Play("thump", m_speed / 18f, X, original: "boulder");
             }
             m_speed = Math.Min(0, 2 - m_speed);
             m_age = (m_age + 3) & ~3;

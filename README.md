@@ -153,7 +153,7 @@ If you run past a vent and think *“Hang on, did the steam actually do that in 
 
 The level layout, player, ants, machinery and industrial tiles come from Crack dot Com's original *Abuse* shareware release.
 
-Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12/README/) excludes Bobby Prince's original sound effects. Disabuse includes no original sound, music or retail-only data.
+Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12/README/) excludes Bobby Prince's original sound effects. Disabuse includes no original sound, music or retail-only data. If you own the CD, you can [import its sounds and music](GUIDE.md#original-sounds-and-music).
 
 - **Factory ambience** — [Construction site by newlocknew](https://freesound.org/people/newlocknew/sounds/880644/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). I slowed, filtered and crossfaded two excerpts over the turbine hum.
 - **Ant voices** — [CVLTIV8R’s alien vocal](https://freesound.org/people/CVLTIV8R/sounds/803951/) layered with Breviceps’ [attack snarl](https://freesound.org/people/Breviceps/sounds/466830/) and [dragon growls](https://freesound.org/people/Breviceps/sounds/479380/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).

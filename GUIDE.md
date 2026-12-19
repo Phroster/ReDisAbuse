@@ -2,13 +2,21 @@
 
 ## Getting started
 
-Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Choose **Start Game** or **Training** with Up / Down or W / S. Press Enter or Space to confirm, or click the option directly. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
+Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Choose **Start Game**, **Training** or **Original Sounds** with Up / Down or W / S. Press Enter or Space to confirm, or click the option directly. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
 
 - **Easy** halves incoming damage. A brief glint helps you spot panels you can shoot open.
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
 Leave the title alone for eight seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
+
+## Original sounds and music
+
+If you own the *Abuse* CD, you can play with its sounds and music instead of the new ones. Choose **Original Sounds** on the menu and pick an `.iso` or `.bin` image of your disc. With the CD in the drive or mounted, pick its `DISK3.DAT` file. You can also drop the image, the drive or an installed copy's folder onto the menu. It takes a few seconds, and the sounds stay in place when you update the game.
+
+The original songs are scores for a MIDI device rather than recordings, so the game plays them with the instruments that come with Windows. On Mac and Linux you get the effects and keep the new background sound. Anything the original never had, such as footsteps and steam, also stays as it is.
+
+The converted files take about 70 MB. To go back to the new sounds, delete the `Original` folder next to your saves in `Disabuse` under local application data.
 
 ## Training
 

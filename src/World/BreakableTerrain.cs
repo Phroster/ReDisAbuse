@@ -158,7 +158,8 @@ internal sealed class BreakableTerrain
                 hot: piece.Fire != null);
             firstPiece = false;
             // The recording already contains the whole chain reaction.
-            if (game.Tick - m_lastBlast >= 60 &&
+            // The original booms once per section, so let those overlap.
+            if (game.Tick - m_lastBlast >= (OriginalSounds.Available ? 8 : 60) &&
                 piece.CentreX - game.Camera >= -100 && piece.CentreX - game.Camera <= Factory.Width + 100 &&
                 piece.CentreY - game.CameraY is >= -90 and <= Factory.Height + 90)
             {

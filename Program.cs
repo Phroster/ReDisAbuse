@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using DTC.Core.Gaming;
 
 namespace Disabuse;
@@ -52,6 +54,24 @@ internal sealed class Program : Application
             var hidden = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.None);
             if (window.Content is Control display) display.Cursor = hidden;
             window.Closed += (_, _) => hidden.Dispose();
+            game.ImportRequested += ChooseDisc;
+            DragDrop.SetAllowDrop(window, true);
+            window.AddHandler(DragDrop.DropEvent, (_, e) => Import(e.Data.GetFiles()));
+
+            async void ChooseDisc() => Import(await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose your Abuse disc image, or DISK3.DAT on the CD",
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Abuse disc") { Patterns = ["*.iso", "*.bin", "*.img", "*.dat"] },
+                    FilePickerFileTypes.All
+                ]
+            }));
+
+            void Import(IEnumerable<IStorageItem> items)
+            {
+                if (items?.FirstOrDefault()?.TryGetLocalPath() is { } path) game.ImportSounds(path);
+            }
 
             void Aim(object sender, Avalonia.Input.PointerEventArgs e)
             {

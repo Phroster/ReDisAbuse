@@ -77,7 +77,7 @@ internal sealed class EnemyShot
                 if (!ant.Active || !ant.Contains(X, Y, game.Tick)) continue;
                 ant.Damage(game, Damage, X, m_direction.X);
                 game.Sparks.Add(new SparkBurst(X, Y, game.Tick, -m_direction, organic: true));
-                game.Play("impact", 0.75f, X);
+                game.Play("impact", 0.75f, X, original: "anthit");
                 return false;
             }
         }

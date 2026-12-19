@@ -26,6 +26,12 @@ Run `dotnet run -c Release -- --check` for a scripted traversal and restart chec
 
 Run `python capture.py run.mp4` to record both levels at 1920×1080 and 60 fps. Use `python capture.py --level2 run.mp4` for Level 2 alone. This requires NumPy and FFmpeg (or imageio-ffmpeg). The recorder uses the live demo controller with a fixed seed, streams each frame to FFmpeg and mixes stereo audio offline. Use `python capture.py --4:3 run.mp4` for 1280×960 at the same frame rate.
 
+## Original sounds and music
+
+Disabuse doesn't include the original effects and music, and release packages must never contain them. Players can [import them from their own disc](GUIDE.md#original-sounds-and-music). The code is in `src/Import`. It reads the disc image and its LHA archives, converts the effects and renders the General MIDI songs with the Roland instrument set that comes with Windows (`gm.dls`).
+
+The converted files go in `Disabuse/Original` under local application data, next to the saves. `capture.py` always records the new sounds.
+
 ## Release packages
 
 In GitHub Actions, choose **Installers** and then **Run workflow**. Enter a major.minor version and choose the platforms. Leave **Create a GitHub release** off for a test build. For a release, enable it to publish the selected packages together once the builds succeed.

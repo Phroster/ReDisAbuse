@@ -27,7 +27,7 @@ internal sealed class SwitchedLight(MapLight lamp)
         if (m_elapsed >= lamp.Steps * 4 ||
             (!game.Devices.Enabled(m_sensor) && !game.Devices.Terrain.Triggered(m_sensor))) return;
         if (m_elapsed == 0 && lamp.RadiusStep > 0)
-            game.Play("relay", 0.32f, lamp.X);
+            game.Play("relay", 0.32f, lamp.X, original: "fadeon");
         Elapsed++;
     }
 

@@ -26,7 +26,7 @@ internal sealed class RockFragment(int x, int y, int vx, int vy)
         game.ShakeCocoons(X, floor - 8, 0.3f);
         game.Sparks.Add(new SparkBurst(X, floor - 8, game.Tick));
         game.Dust.Add(new LandingDust(X, floor, game.Tick, 0.55f));
-        game.Play("crack" + m_age % 4, 0.36f, X);
+        game.Play("crack" + m_age % 4, 0.36f, X, original: "rock");
         FallingRock.HurtNearby(game, X, floor, 80, 15);
         return false;
     }

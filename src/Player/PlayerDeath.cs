@@ -42,7 +42,7 @@ internal sealed class PlayerDeath
         Launch('a', 24, -3.6f, -4.1f);
         if (kind != DeathKind.Electrical) Launch('h', 43, -0.45f, -6.1f);
 
-        game.Play("fracture", 0.88f);
+        game.Play("fracture", 0.88f, original: "death");
         game.Play(kind == DeathKind.Fire ? "flare" : "short", kind == DeathKind.Normal ? 0.34f : 0.83f);
         game.Sparks.Add(new SparkBurst(m_x, m_y, game.Tick, organic: kind == DeathKind.Normal,
             electrical: kind is DeathKind.Electrical or DeathKind.Disintegration));

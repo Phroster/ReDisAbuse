@@ -63,7 +63,7 @@ internal sealed class Factory : IGameSession
     private readonly HashSet<Key> m_keys = [], m_pad = [];
     private FactoryView m_view;
     private readonly GameAudio m_audio;
-    public SoundLoop FieldHum { get; }
+    public SoundLoop FieldHum { get; private set; }
     public SoundLoop FanWhirr { get; }
     public SoundLoop Breathing { get; }
     public SoundLoop SpeedMotor { get; }
@@ -71,6 +71,8 @@ internal sealed class Factory : IGameSession
     private double m_speed, m_rise;
     private int m_jump, m_grace, m_footfall, m_antLanding, m_antShot, m_antStep;
     private int m_nextTurretSound;
+    private AmbientSound[] m_ambience = [];
+    private bool m_importing;
     // In the doubled 4wlk art the planted boot moves back 42 pixels over
     // three frame changes. Every fifth frame has both feet off the ground.
     private const int FrameTravel = 14, FramesPerStep = 5, StepTravel = FrameTravel * FramesPerStep;
@@ -156,7 +158,8 @@ internal sealed class Factory : IGameSession
         m_updateDebris = burst => !burst.Update(Devices);
         m_updateFragment = piece => !piece.Update(this);
         m_audio = sound ? GameAudio.TryOpen() : null;
-        FieldHum = new SoundLoop(m_audio == null ? null : Sound("field"));
+        if (m_audio != null) OriginalSounds.AttachMaster();
+        FieldHum = new SoundLoop(m_audio == null ? null : Loop("field"));
         FanWhirr = new SoundLoop(m_audio == null ? null : Sound("fan"));
         Breathing = new SoundLoop(m_audio == null ? null : Sound("breath"));
         SpeedMotor = new SoundLoop(m_audio == null ? null : Sound("speed"), idlePitch: 0.53f);
@@ -171,9 +174,11 @@ internal sealed class Factory : IGameSession
     }
 
     private static string Sound(string name) => Path.Combine(AppContext.BaseDirectory, "Sounds", name + ".wav");
+    private static string Loop(string name) => OriginalSounds.Find(name) ?? Sound(name);
     internal event Action<string, float, float, float> SoundPlayed;
 
-    internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null)
+    // Name the original cue where one new sound covers several original ones.
+    internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null, string original = null)
     {
         float variation = name switch
         {
@@ -184,7 +189,7 @@ internal sealed class Factory : IGameSession
         };
         float pitch = ant?.VoicePitch ?? 1;
         if (variation > 0) pitch *= 1 + variation * (2 * m_soundRandom.NextSingle() - 1);
-        float pan = (float)Math.Clamp(((sourceX ?? X) - Camera) / Width, 0, 1);
+        float pan = PanAt(sourceX ?? X);
         // Keep some of a warning call in both ears, even just off screen.
         if (name is "antcall" or "antdeath") pan = 0.16f + 0.68f * pan;
         // Give a blue warning priority over other kills in the same volley.
@@ -193,9 +198,33 @@ internal sealed class Factory : IGameSession
             if (name == "antdeath") volume *= 0.35f;
             if (name is "burst" or "impact") volume *= 0.58f;
         }
-        m_audio?.Play(Sound(name), pan, volume, pitch);
+        // The original left the mix to distance alone, so drop the new sounds' levels and pitches.
+        if (OriginalSounds.Find(original ?? name) is { } path)
+            m_audio?.Play(path, pan, OriginalVolume(sourceX ?? X, ant?.CentreY ?? Y));
+        else m_audio?.Play(Sound(name), pan, volume, pitch);
         SoundPlayed?.Invoke(name, pan, volume, pitch);
     }
+
+    private float PanAt(double x) => (float)Math.Clamp((x - Camera) / Width, 0, 1);
+
+    /// <summary>
+    /// Play an effect that has no new equivalent. Without the original files this does nothing.
+    /// </summary>
+    internal void PlayOriginal(string cue, double x, double y, float volume = 1)
+    {
+        volume = OriginalVolume(x, y, volume);
+        if (volume > 0 && OriginalSounds.Find(cue) is { } path) m_audio?.Play(path, PanAt(x), volume);
+    }
+
+    private float OriginalVolume(double x, double y, float volume = 1)
+    {
+        // The original fades in a straight line to silence 500 pixels away, doubled in our world.
+        double dx = Math.Abs(x - X), dy = Math.Abs(y - Y);
+        return Math.Max(0, volume - (float)(Math.Max(dx, dy) + Math.Min(dx, dy) / 2) / 1000);
+    }
+
+    private MusicTrack Music => OriginalSounds.Song(m_title != null ? "song_title" : Training ? "song_training" :
+        Level == LevelTwo ? "song_two" : "song_one") ?? m_hum;
 
     public bool RollAntBurst() => m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
 
@@ -213,7 +242,7 @@ internal sealed class Factory : IGameSession
         float gain = (ant.Blue ? 0.98f : 0.88f) * (float)(1 - 0.2 * Math.Min(distance / 440, 1));
         if (distance > 440) gain *= (float)((580 - distance) / 140);
         if (dying) gain *= 0.78f;
-        Play(dying ? "antdeath" : "antcall", gain, ant.X, ant);
+        Play(dying ? "antdeath" : "antcall", gain, ant.X, ant, dying && ant.Blue ? "bluedeath" : null);
     }
 
     public void PlayBurst(Ant ant)
@@ -227,7 +256,64 @@ internal sealed class Factory : IGameSession
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
     public void SetGamepadKey(Key key, bool down) => KeyChange(m_pad, key, down);
-    public void ShowTitle() => m_title = new TitleScreen(m_preferred);
+    public void ShowTitle() => m_title = new TitleScreen(m_preferred, () => ImportRequested?.Invoke());
+
+    /// <summary>The player chose to import the original sounds, so ask them for the disc.</summary>
+    public event Action ImportRequested;
+
+    /// <summary>
+    /// Import the original sounds from a disc image or folder. The menu shows the progress, but the player
+    /// can start a game in the meantime.
+    /// </summary>
+    public async void ImportSounds(string source)
+    {
+        if (m_importing || !OnTitle && !AutoPlaying) return;
+        m_importing = true;
+        if (!OnTitle) OpenMenu();
+        m_title.Menu.Activate();
+        try
+        {
+            var progress = new Progress<string>(text =>
+            {
+                if (m_importing) Show(text);
+            });
+            bool music = await Task.Run(() => SoundImporter.Import(source, OriginalSounds.ImportFolder, progress));
+            UseImport();
+            Show(music ? "ORIGINAL SOUNDS AND MUSIC READY" : "ORIGINAL SOUNDS READY - NO MUSIC");
+        }
+        catch (Exception e)
+        {
+            // The file could be anything, so a bad one can fail in many ways.
+            System.Diagnostics.Trace.TraceWarning($"Couldn't import the original sounds: {e}");
+            Show(e is IOException or UnauthorizedAccessException ? "IMPORT FAILED - CHECK THE DISC" : "NO ABUSE SOUNDS FOUND THERE");
+        }
+        finally
+        {
+            m_importing = false;
+        }
+
+        void Show(string text)
+        {
+            if (m_title != null) m_title.Menu.Message = text;
+        }
+    }
+
+    private void UseImport()
+    {
+        using var scope = new MapScope(this);
+        // Windows can't replace a file that's still playing.
+        m_audio?.Update(null, 1);
+        FieldHum.Dispose();
+        try
+        {
+            OriginalSounds.Replace();
+        }
+        finally
+        {
+            FieldHum = new SoundLoop(m_audio == null ? null : Loop("field"));
+            m_ambience = AmbientSound.ForLevel();
+        }
+    }
 
     private void OpenMenu()
     {
@@ -457,6 +543,7 @@ internal sealed class Factory : IGameSession
         Revival = null;
         HasSpeed = save?.HasSpeed ?? false;
         Devices = save?.Devices ?? new MapDevices(AntRandom, m_fireMode, m_cheats.Speed);
+        m_ambience = AmbientSound.ForLevel();
         Transfers = save?.Transfers ?? 0;
         Transfer = null;
         Death = null;
@@ -552,7 +639,7 @@ internal sealed class Factory : IGameSession
     {
         using var scope = new MapScope(this);
         if (Paused) return;
-        m_audio?.Update(m_hum, elapsed);
+        m_audio?.Update(Music, elapsed);
         if (Death != null && (m_endTime += elapsed) >= 3.5)
         {
             var melt = new ColumnMelt(Width, Height, m_view.Draw(this), DeathMeltSeconds);
@@ -631,7 +718,7 @@ internal sealed class Factory : IGameSession
             pan = (float)Math.Clamp((field.X - Camera) / Width, 0, 1);
         }
         float gain = 1 - (float)nearest / (reach * reach);
-        FieldHum.Update(elapsed, 0.28f * gain * gain, pan);
+        FieldHum.Update(elapsed, (OriginalSounds.Available ? 0.7f : 0.28f) * gain * gain, pan);
     }
 
     private bool Held(Key key) => m_pad.Contains(key) || (m_keys.Contains(key) && !m_codeKeys.Contains(key));
@@ -682,6 +769,9 @@ internal sealed class Factory : IGameSession
         var station = use && !AutoPlaying && !Training && Grounded && m_savePath != null ? Devices.StationAt(X, Y) : null;
         m_useRequested = false;
         if (Devices.Update(Tick, X, Y, use, Ants)) Play("relay", 0.73f);
+        foreach (var (cue, source) in Devices.Cues)
+            PlayOriginal(cue, source.X, source.Y, cue == "door" ? 70 / 127f : 1);
+        foreach (var sound in m_ambience) sound.Update(this);
         Devices.Terrain.Update(this);
         foreach (var light in Devices.Dimmers) light.Update(this);
         foreach (var field in Devices.Fields) field.Update(this);
@@ -810,6 +900,9 @@ internal sealed class Factory : IGameSession
         }
         if (Health < MaxHealth && (Walking || !Grounded || Tick % 3 == 0))
             Smoke.Add(SmokePuff.Emit(X - Facing * 10, Y - 38, Tick, (MaxHealth - Health) / 25.0));
+        // The original's heartbeat starts below 40 health and speeds up towards zero.
+        if (Health is > 0 and < 40 && Tick % (Health < 7 ? 16 : Health < 15 ? 32 : 64) == 0)
+            PlayOriginal("heartbeat", X, Y);
         if (LowHealth && Hit == 0 && Tick >= m_nextSpark)
         {
             int x = (int)X - Facing * 10, y = (int)Y - 39;
@@ -879,7 +972,7 @@ internal sealed class Factory : IGameSession
         }
         Hit = HitTicks;
         Sparks.Add(new SparkBurst((int)X, (int)Y - 32, Tick));
-        Play("impact");
+        Play("impact", original: "pain");
     }
 
     public void ShakeCocoons(int x, int y, float strength)
@@ -947,7 +1040,7 @@ internal sealed class Factory : IGameSession
                 enemy.Damage(this, PlasmaBolt.Damage, bolt.X, bolt.DirectionX);
                 Sparks.Add(new SparkBurst(bolt.X, bolt.Y, Tick, bolt.ImpactNormal, organic: true));
             }
-            Play("impact", enemy == null ? 0.29f : 0.75f, ant: enemy);
+            Play("impact", enemy == null ? 0.29f : 0.75f, ant: enemy, original: enemy == null ? null : "anthit");
         }
     }
 
@@ -1098,7 +1191,7 @@ internal sealed class Factory : IGameSession
             m_rise = Math.Min(0, m_rise) + spring.JumpY * 0.5;
             m_jump = m_grace = 0;
             Grounded = false;
-            Play("grate2", 0.65f, X);
+            Play("grate2", 0.65f, X, original: "spring");
         }
         // A jet pushes the suit in addition to the player's own movement.
         foreach (var pusher in Devices.Pushers)
@@ -1264,6 +1357,7 @@ internal sealed class Factory : IGameSession
         FanWhirr.Dispose();
         Breathing.Dispose();
         SpeedMotor.Dispose();
+        if (m_audio != null) OriginalSounds.DetachMaster();
         m_audio?.Dispose();
     }
 }

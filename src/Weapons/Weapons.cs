@@ -88,7 +88,12 @@ internal sealed class Weapons
         else
         {
             game.Explosives.Add(new SpecialShot(game, Selected));
-            game.Play(Selected == PickupKind.Rockets ? "launch" : "thump", 0.75f);
+            game.Play(Selected == PickupKind.Rockets ? "launch" : "thump", 0.75f, original: Selected switch
+            {
+                PickupKind.Grenades => "throw",
+                PickupKind.Firebombs => "firebomb",
+                _ => null
+            });
             m_delay = 32;
         }
         if (this[Selected] == 0 || --m_ammo[Selected] > 0) return;
