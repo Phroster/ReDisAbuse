@@ -19,17 +19,44 @@ internal sealed class AntRemains
     // The fifth collapse frame is the first fully sprawled pose.
     private const int SplitFrame = 4, FrameTicks = 4, CoreHalfWidth = 26;
     private readonly int m_impactOffset;
+    private readonly int m_burstTick = -1;
     private DeathPart[] m_parts;
     private BloodPool m_pool;
 
-    public AntRemains(Ant ant, int tick, bool flip, bool charred, int impactOffset)
+    public AntRemains(Ant ant, Factory game, bool flip, bool charred, int impactOffset)
     {
         m_ant = ant;
         m_impactOffset = impactOffset;
         m_flip = flip;
         m_charred = charred;
         m_y = ant.Y;
-        m_landedTick = ant.Grounded ? tick : -1;
+        m_landedTick = ant.Grounded ? game.Tick : -1;
+        if (!game.RollAntBurst()) return;
+
+        m_burstTick = game.Tick;
+        int x = ant.X, y = ant.CentreY;
+        GutStrand.Burst(game.Strands, game, x, y);
+        game.PlayBurst(x);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            game.WallBlood.Spray(x + side * 8, y, game.Tick, side, true);
+            game.Sparks.Add(new SparkBurst(x, y, game.Tick, new Vector2(side, -0.5f), organic: true));
+        }
+
+        var pieces = SpriteFragment.Split(Frame(1), null);
+        m_parts = new DeathPart[pieces.Count];
+        int seed = x * 397 + game.Tick;
+        float Noise() => (float)ParticleNoise.RandomUnit(seed++);
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            var piece = pieces[i];
+            int dx = flip ? -piece.OffsetX : piece.OffsetX;
+            float vx = Math.Clamp((dx - impactOffset) * 0.15f, -5, 5) + Noise() * 4 - 2;
+            var position = new Vector2(x + dx, ant.Y + piece.OffsetY);
+            var velocity = new Vector2(vx, -2 - Noise() * 6);
+            int spin = (vx < 0 ? -1 : 1) * (2 + (int)(Noise() * 3));
+            m_parts[i] = new DeathPart(piece, position, velocity, 1, spin);
+        }
     }
 
     // Use the same ash tones for both variants. Keep highlights on the shell
@@ -46,7 +73,7 @@ internal sealed class AntRemains
         int age = game.Tick - m_landedTick;
         if (m_landedTick >= 0 && age >= HoldTicks + FadeTicks) return;
         if (m_parts != null)
-            foreach (var part in m_parts) part.Move(game.Devices, age);
+            foreach (var part in m_parts) part.Move(game.Devices, m_burstTick < 0 ? age : game.Tick - m_burstTick + 1);
 
         // The plate can give way even after the ant has finished collapsing.
         m_fraction += Gravity * (m_fallTicks++ + 0.5f);
@@ -60,7 +87,7 @@ internal sealed class AntRemains
         m_fraction = m_fallTicks = 0;
         // Boot contacts need the same pool even when no frame is rendered.
         if (!m_ant.Recoiling && Map.Solid(m_ant.X, m_y))
-            m_pool ??= new BloodPool(m_ant.X, m_y);
+            m_pool ??= new BloodPool(m_ant.X, m_y, m_burstTick >= 0);
         age = game.Tick - m_landedTick;
         if (m_parts == null && age >= SplitFrame * FrameTicks) Scatter(age);
         if (m_charred) Smoulder(game, age);
@@ -116,13 +143,15 @@ internal sealed class AntRemains
         int age = m_landedTick < 0 ? -1 : tick - m_landedTick;
         if (age >= HoldTicks + FadeTicks) return;
 
-        int alpha = Math.Min(255, (HoldTicks + FadeTicks - age) * 255 / FadeTicks);
+        int alpha = m_burstTick < 0 ? Math.Min(255, (HoldTicks + FadeTicks - age) * 255 / FadeTicks)
+            : Math.Clamp((600 - (tick - m_burstTick)) * 3, 0, 255);
         if (m_parts != null)
             foreach (var part in m_parts)
                 if (part.X - cameraX >= -32 && part.X - cameraX <= Factory.Width + 32 &&
                     part.Y - cameraY is >= -32 and <= Factory.Height + 32)
                     part.AddFigure(lighting, DeathKind.Normal, age, alpha);
 
+        if (m_burstTick >= 0) return;
         if (m_ant.X - cameraX < -64 || m_ant.X - cameraX > Factory.Width + 64 ||
             m_y - cameraY is < -16 or > Factory.Height + 64) return;
         int index = Math.Clamp(age / FrameTicks, 0, Collapse.Length - 1);

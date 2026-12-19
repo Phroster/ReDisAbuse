@@ -82,7 +82,11 @@ internal sealed class FactoryView
         game.Death?.DrawPool(f, game, lighting);
         game.Devices.Terrain.DrawFire(f, c, cy, t, lighting.WarningActive ? lighting : null);
         foreach (var field in game.Fires) field.Draw(f, c, cy, false);
+        foreach (var strand in game.Strands)
+            if (!strand.Foreground) strand.Draw(f, c, cy, game.Devices);
         lighting.DrawFigures(f, c, cy);
+        foreach (var strand in game.Strands)
+            if (strand.Foreground) strand.Draw(f, c, cy, game.Devices);
         foreach (var ant in game.Ants) ant.DrawFire(f, c, cy);
         foreach (var pickup in game.Devices.Pickups) pickup.Draw(f, c, cy, t);
         if (game.Hit > 0) f.Glow(px, py - 30, 92, 90, 0xff3917, (byte)(game.Hit * 150 / HitTicks));

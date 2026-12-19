@@ -431,6 +431,22 @@ def title_glitch():
     save("glitch", normalise((buzz + arc)*gate, .76))
 
 
+def squelches():
+    # A low, damped tear followed by a handful of tiny wet pops.
+    global rng
+    rng = np.random.default_rng(6108)
+    t = np.arange(int(rate * .38)) / rate
+    for i in range(3):
+        body = contact(t, .008, 190, 130, .061) + .53*contact(t, .016, 680, 440, .046)
+        for delay in sorted(rng.uniform(.016, .175, 19)):
+            u = np.maximum(0, t-delay)
+            pitch = rng.uniform(230, 1370)
+            phase = 2*np.pi*pitch*(u + .006*(1-np.exp(-u/.006)))
+            pop = np.sin(phase) * (1-np.exp(-1800*u)) * np.exp(-u/.009)
+            body += (1.5-delay*6) * (pop + .45*contact(t, delay, pitch*1.6, 630, .006))
+        save(f"squelch{i}", normalise(room(np.tanh(.65*body), .15), .83))
+
+
 machine_room()
 footsteps()
 effects()
@@ -451,3 +467,4 @@ level_report()
 cheat_confirm()
 ventilation_fan()
 title_glitch()
+squelches()

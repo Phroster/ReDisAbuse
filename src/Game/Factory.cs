@@ -25,6 +25,8 @@ internal sealed class Factory : IGameSession
     private readonly HashSet<Key> m_codeKeys = [];
     private readonly int? m_fixedSeed;
     private readonly string m_savePath;
+    private int m_nextSquelch, m_squelch;
+    private Random m_goreRandom;
     private readonly Predicate<LandingDust> m_dustExpired;
     private readonly Predicate<SmokePuff> m_smokeExpired;
     private readonly Predicate<SparkBurst> m_sparksExpired;
@@ -129,6 +131,7 @@ internal sealed class Factory : IGameSession
     public WallBlood WallBlood { get; private set; }
 
     public Random AntRandom { get; private set; }
+    public List<GutStrand> Strands { get; } = [];
 
     public Factory(bool sound, int? seed = null, FloorFireMode fireMode = FloorFireMode.Simulation,
         bool autoPlay = false, Cheats cheats = default, string savePath = null)
@@ -168,6 +171,16 @@ internal sealed class Factory : IGameSession
         float pan = (float)Math.Clamp(((sourceX ?? X) - Camera) / Width, 0, 1);
         m_audio?.Play(Sound(name), pan, volume);
         SoundPlayed?.Invoke(name, pan, volume);
+    }
+
+    public bool RollAntBurst() => m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
+
+    public void PlayBurst(int x)
+    {
+        if (Tick < m_nextSquelch || x < Camera - 80 || x > Camera + Width + 80) return;
+        m_nextSquelch = Tick + 7;
+        Play("fracture", 0.34f, x);
+        Play("squelch" + m_squelch++ % 3, 0.55f, x);
     }
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
@@ -357,9 +370,12 @@ internal sealed class Factory : IGameSession
         Tick = save?.Tick ?? 0;
         Hit = m_footfall = m_antLanding = m_antShot = m_antStep = 0;
         m_nextTurretSound = 0;
+        m_nextSquelch = m_squelch = 0;
         m_nextSpark = m_nextFault = m_fault = 0;
         Seed = save?.Seed ?? m_fixedSeed ?? Random.Shared.Next();
         AntRandom = save?.Random ?? new Random(Seed);
+        // Cosmetic rolls must not change enemy behaviour.
+        m_goreRandom = new Random(Seed ^ Tick ^ 0x47a1);
         StationMessage = null;
         // Starting a fresh run keeps the file for F9 without automatically
         // jumping into a previous run on the first death.
@@ -381,6 +397,7 @@ internal sealed class Factory : IGameSession
         Ants = save?.Ants ?? LoadAnts();
         foreach (var ant in Ants) ant.PrepareJump(Ants);
         Smoke.Clear();
+        Strands.Clear();
         Debris.Clear();
         Sparks.Clear();
         Shots.Clear();
@@ -605,7 +622,13 @@ internal sealed class Factory : IGameSession
             m_speedTicks = Math.Min(m_speedTicks + 1, m_trail.Length);
         }
         else m_speedTicks = 0;
+        int oldX = (int)X, oldY = (int)Y;
         MovePlayer(use);
+        if (Strands.Count > 0)
+        {
+            var wake = new SteamWake((int)X, (int)Y - 26, (int)X - oldX, (int)Y - oldY, false);
+            foreach (var strand in Strands) strand.Stir(wake);
+        }
         foreach (var field in Devices.Fields)
         {
             if (field.Push(X, Y) is not { } target || !Fits(target, (int)Y)) continue;
@@ -619,6 +642,13 @@ internal sealed class Factory : IGameSession
         CameraY += (targetY - CameraY) * 0.14;
     }
 
+    private void Stir(SteamWake wake)
+    {
+        if (wake.Dx == 0 && wake.Dy == 0) return;
+        m_view.StirSteam(wake);
+        foreach (var strand in Strands) strand.Stir(wake);
+    }
+
     private void UpdateWorld()
     {
         double travel = SpeedActive ? m_speed * 2 : m_speed;
@@ -629,7 +659,7 @@ internal sealed class Factory : IGameSession
             var shot = EnemyShots[i];
             int x = shot.X, y = shot.Y;
             if (!shot.Move(this)) EnemyShots.RemoveAt(i);
-            m_view.StirSteam(new SteamWake(shot.X, shot.Y, shot.X - x, shot.Y - y, Projectile: true));
+            Stir(new SteamWake(shot.X, shot.Y, shot.X - x, shot.Y - y, Projectile: true));
         }
         foreach (var ant in Ants)
         {
@@ -637,7 +667,7 @@ internal sealed class Factory : IGameSession
             ant.Pod?.Update(this, travel);
             ant.Update(this);
             if (ant.Active)
-                m_view.StirSteam(new SteamWake(ant.X, ant.CentreY, ant.X - x, ant.Y - y, Projectile: false));
+                Stir(new SteamWake(ant.X, ant.CentreY, ant.X - x, ant.Y - y, Projectile: false));
         }
         if (!Ended) UpdateTurrets();
         Debris.RemoveAll(m_updateDebris);
@@ -645,6 +675,8 @@ internal sealed class Factory : IGameSession
         UpdateShots();
         if (!Ended)
             foreach (var crack in Devices.Cracks) crack.Update(this);
+        for (int i = Strands.Count - 1; i >= 0; i--)
+            if (!Strands[i].Update(Devices)) Strands.RemoveAt(i);
         m_view.UpdateSteam(this, (float)travel);
         if (Death != null || InTransit) return;
         foreach (var ant in Ants)
@@ -765,7 +797,7 @@ internal sealed class Factory : IGameSession
             var shot = Explosives[i];
             int x = shot.X, y = shot.Y;
             if (!shot.Move(this)) Explosives.RemoveAt(i);
-            else m_view.StirSteam(new SteamWake(shot.X, shot.Y, shot.X - x, shot.Y - y, Projectile: true));
+            else Stir(new SteamWake(shot.X, shot.Y, shot.X - x, shot.Y - y, Projectile: true));
         }
 
         for (int i = Shots.Count - 1; i >= 0; i--)
@@ -776,7 +808,7 @@ internal sealed class Factory : IGameSession
             if (i >= existing)
                 Flash = (bolt.X, bolt.Y, Tick);
             else
-                m_view.StirSteam(new SteamWake(bolt.X, bolt.Y, bolt.X - x, bolt.Y - y, Projectile: true));
+                Stir(new SteamWake(bolt.X, bolt.Y, bolt.X - x, bolt.Y - y, Projectile: true));
             if (moving) continue;
             Shots.RemoveAt(i);
             if (bolt.Expired) continue;

@@ -193,14 +193,14 @@ internal sealed class Ant
         }
         else if (m_action is Action.Crawling or Action.CeilingFire)
             Begin(Action.Falling);
-        LoseHealth(tick, amount, impactX - X);
+        LoseHealth(game, amount, impactX - X);
     }
 
-    private void LoseHealth(int tick, int amount, int impactOffset)
+    private void LoseHealth(Factory game, int amount, int impactOffset)
     {
         Health = Math.Max(0, Health - amount);
         if (Health > 0) return;
-        Remains = new AntRemains(this, tick, Facing < 0, Burning, impactOffset);
+        Remains = new AntRemains(this, game, Facing < 0, Burning, impactOffset);
         m_fire = null;
     }
 
@@ -233,7 +233,7 @@ internal sealed class Ant
         if (--m_burnLeft % BurnInterval != 0) return;
         int damage = m_burnDamage / (1 + m_burnLeft / BurnInterval);
         m_burnDamage -= damage;
-        LoseHealth(game.Tick, damage, m_burnOffset);
+        LoseHealth(game, damage, m_burnOffset);
         if (m_burnLeft == 0) m_fire = null;
     }
 

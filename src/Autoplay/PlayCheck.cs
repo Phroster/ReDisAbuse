@@ -28,9 +28,17 @@ internal static class PlayCheck
         else if (output != null) File.WriteAllText(path + ".size", size);
         var frame = new int[Factory.Width * Factory.Height];
         using var cues = path == null ? null : File.CreateText(path + ".cues");
+        bool sawStrands = false;
+        int lastSquelch = -60;
         int shots = 0, firebombs = 0, fields = 0, recordingTick = 0;
         game.SoundPlayed += (name, pan, volume) =>
         {
+            if (name.StartsWith("squelch", StringComparison.Ordinal))
+            {
+                if (game.Tick - lastSquelch < 7)
+                    throw new InvalidOperationException("Unexpected squelch audio.");
+                lastSquelch = game.Tick;
+            }
             if (name is "discharge" or "thump" or "launch") shots++;
             if (name == "thump" && game.Weapons.Selected == PickupKind.Firebombs) firebombs++;
             cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume}"));
@@ -49,6 +57,11 @@ internal static class PlayCheck
         {
             recordingTick++;
             game.Update(1.0 / 60);
+            if (!sawStrands && game.Strands.Count > 0)
+            {
+                sawStrands = true;
+                if (output == null) game.CopyFrame(frame);
+            }
             if (game.FieldHum.Volume > 0)
                 cues?.WriteLine(FormattableString.Invariant($"{recordingTick} field {game.FieldHum.Pan} {game.FieldHum.Volume}"));
             if (game.FanWhirr.Volume > 0)
@@ -90,6 +103,8 @@ internal static class PlayCheck
         {
             if (game.Devices.Pickups.Any(p => !p.Collected && p.Kind is PickupKind.Grenades or PickupKind.Rockets or PickupKind.Firebombs))
                 throw new InvalidOperationException("Autoplay missed a special weapon pack on the secret room route.");
+            if (!sawStrands || lastSquelch < 0)
+                throw new InvalidOperationException("Missing strands or squelch audio.");
             if (firebombs == 0) throw new InvalidOperationException("Autoplay never used a firebomb.");
             Console.WriteLine($"Autoplay reached the exit in {game.Tick} ticks with {game.Health} health, " +
                               $"{game.Grenades} grenades, {game.Rockets} rockets and {game.Firebombs} firebombs left. Fired {shots} shots.");
@@ -107,7 +122,7 @@ internal static class PlayCheck
         Tap(Key.Enter);
         if (game.AutoPlaying || game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
             game.Grenades != initialAmmo || game.Rockets != initialAmmo || game.Firebombs != initialAmmo ||
-            game.Smoke.Count != 0 || game.EnemyShots.Count != 0 || game.Devices.Turrets.Any(gun => gun.Active) ||
+            game.Strands.Count != 0 || game.Smoke.Count != 0 || game.EnemyShots.Count != 0 || game.Devices.Turrets.Any(gun => gun.Active) ||
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
@@ -156,6 +171,10 @@ internal static class PlayCheck
             Tap(Key.Enter);
             if (game.OnTitle || game.AutoPlaying || game.Difficulty != setting || game.Health != Factory.MaxHealth)
                 throw new InvalidOperationException($"Failed to start on {setting}.");
+            int bursts = Enumerable.Range(0, 10000).Count(_ => game.RollAntBurst());
+            int expected = setting == Difficulty.Hard ? 7500 : 5000;
+            if (Math.Abs(bursts - expected) > 300)
+                throw new InvalidOperationException($"Unexpected ant burst rate on {setting} ({bursts}/10000).");
             game.HurtPlayer(5);
             Wait(Factory.HitTicks);
             game.HurtPlayer(5);
