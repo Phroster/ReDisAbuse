@@ -88,21 +88,22 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 [Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Level 1 guide and secrets](GUIDE.md)
 
-**Choose a difficulty with Left / Right or click the arrows.** Press Enter or Space, or click **Start Game**. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+**Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+
+**Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal before heading into the factory. Your campaign checkpoint stays intact.
 
 Easy halves incoming damage and gives breakable walls a brief glint. Normal keeps the original balance. On Hard you take 50% more damage and enemies fire more often. The game remembers your last choice.
 
 | Action | Keyboard and mouse |
 | --- | --- |
 | Move | Left / Right or A / D |
-| Jump | Space, or W / Up away from the bottom lift stop |
+| Jump | W / Up away from the bottom lift stop |
 | Ride a lift | Down / S at either stop, or Up / W to go back up |
 | Save, use a switch, teleporter or exit | Down or S |
 | Load last checkpoint / return to demo | F9 / Esc |
 | Aim independently of movement | Move the mouse |
 | Previous / next weapon | Scroll up / down or press `,` / `.` (no Shift) |
 | Fire towards the crosshair | Left mouse button |
-| Return to forward aim and shoot | Ctrl |
 | Super speed after collecting the lightning bolt | Hold E or the right mouse button |
 | Pause / restart | P / R |
 | Toggle CRT | F2 |
@@ -127,7 +128,7 @@ If macOS says Disabuse **is damaged** or **will damage your computer**, don't ov
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
-- **More levels.** I'd like to bring back the training level, add levels 2 and 3, then see if the computer can play through the whole shareware campaign in one go.
+- **More levels.** I'd like to add levels 2 and 3, then see if the computer can play through the whole shareware campaign in one go.
 
 ## Credits
 

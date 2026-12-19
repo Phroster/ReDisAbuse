@@ -13,6 +13,7 @@ internal static class PlayCheck
     {
         CheckMirroredCrop();
         CheckDifficulty();
+        CheckTraining();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
@@ -128,6 +129,103 @@ internal static class PlayCheck
             throw new InvalidOperationException("Failed to reset the map.");
     }
 
+    private static void CheckTraining()
+    {
+        using var game = new Factory(false, seed: 0, autoPlay: true);
+        var pixels = new int[Factory.Width * Factory.Height];
+        void Tap(Key key)
+        {
+            game.SetKey(key, true);
+            game.SetKey(key, false);
+        }
+        void Wait(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) game.Update(1.0 / 60);
+        }
+        void RunTo(int x)
+        {
+            game.SetKey(Key.Right, true);
+            for (int i = 0; i < 360 && game.X < x - 8; i++) Wait(1);
+            game.SetKey(Key.Right, false);
+            Wait(8);
+            if (Math.Abs(game.X - x) > 10)
+                throw new InvalidOperationException($"Training blocked at {game.X},{game.Y} on the way to {x}.");
+            game.CopyFrame(pixels);
+        }
+
+        game.ShowTitle();
+        Wait(210);
+        game.Pointer(100, Factory.Width == Factory.StandardWidth ? 414 : 438, true, false, true);
+        if (!game.Training) throw new InvalidOperationException("Training click failed.");
+        game.HurtPlayer(200);
+        Wait(230);
+        if (!game.Training || game.Health != Factory.MaxHealth || game.Death != null)
+            throw new InvalidOperationException("Training death did not restart the course.");
+        Tap(Key.Escape);
+        if (!game.OnTitle || game.Training) throw new InvalidOperationException("Training escape failed.");
+        game.SetGamepadKey(Key.Down, true);
+        game.SetGamepadKey(Key.Down, false);
+        Tap(Key.Right);
+        game.CopyFrame(pixels);
+        Tap(Key.Enter);
+        Tap(Key.F9);
+        Tap(Key.R);
+        if (!game.Training || game.AutoPlaying || game.CanRestore || game.Difficulty != Difficulty.Hard)
+            throw new InvalidOperationException("Training restart changed mode.");
+        Wait(5);
+        game.CopyFrame(pixels);
+        game.Pointer(240, 180, false, false, false);
+        foreach (var key in new[] { Key.LeftCtrl, Key.RightCtrl })
+        {
+            game.SetKey(key, true);
+            Wait(2);
+            game.SetKey(key, false);
+            if (game.Shots.Count != 0 || game.PointerTarget != (240, 180))
+                throw new InvalidOperationException("Keyboard Ctrl changed aim or fired.");
+        }
+        foreach (var button in new[] { Key.Space, Key.Enter })
+        {
+            Tap(button);
+            Wait(3);
+            if (!game.Grounded) throw new InvalidOperationException($"Keyboard {button} triggered a jump.");
+            game.SetGamepadKey(button, true);
+            game.SetGamepadKey(button, false);
+            Wait(3);
+            if (game.Grounded) throw new InvalidOperationException("Gamepad jump failed.");
+            Wait(50);
+        }
+        RunTo(375);
+        Tap(Key.W);
+        RunTo(875);
+        Tap(Key.Down);
+        Wait(24);
+        RunTo(1320);
+        int ammo = game.Ammo;
+        game.Pointer(Factory.Width / 2 + 200, 304, true, false, true);
+        Wait(95);
+        game.ReleasePointer();
+        if (game.Ammo >= ammo) throw new InvalidOperationException("Mouse fire failed.");
+        RunTo(1990);
+        Tap(Key.Down);
+        Wait(100);
+        if (game.Transfers != 1) throw new InvalidOperationException("Training portal failed.");
+        RunTo(2680);
+        if (game.Rockets == 0) throw new InvalidOperationException("Training rockets missing.");
+        game.SetGamepadKey(Key.LeftCtrl, true);
+        Wait(100);
+        game.SetGamepadKey(Key.LeftCtrl, false);
+        if (game.Rockets != 0) throw new InvalidOperationException("Sustained controller fire failed.");
+        RunTo(3410);
+        Tap(Key.Down);
+        Wait(100);
+        game.CopyFrame(pixels);
+        if (!game.OnTitle || game.Training) throw new InvalidOperationException("Training exit failed.");
+        Tap(Key.Enter);
+        if (game.Training || game.AutoPlaying || game.Difficulty != Difficulty.Hard || game.Rockets != 0 ||
+            game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Level != FactoryArt.Campaign)
+            throw new InvalidOperationException("Training state carried into campaign.");
+    }
+
     private static void CheckDifficulty()
     {
         using var game = new Factory(false, seed: 0, autoPlay: true);
@@ -219,7 +317,7 @@ internal static class PlayCheck
                     return;
                 }
                 if (game.Grounded && game.EnemyShots.Any(s => Math.Abs(s.X - game.X) < 78 && Math.Abs(s.Y - game.Y + 30) < 25))
-                    tap(Key.Space);
+                    tap(Key.Up);
                 advance();
             }
             throw new InvalidOperationException($"Stuck at {game.X:F0},{game.Y:F0} aiming for {target},{depth} grounded {game.Grounded}");
@@ -295,8 +393,8 @@ internal static class PlayCheck
         if (floorGun.Health > 0) throw new InvalidOperationException("Couldn't shoot out the turret underfoot.");
         Walk(floorGun.X, 2090, true);
         Walk(4320, 1140, true);
-        game.SetKey(Key.LeftCtrl, true);
+        game.SetGamepadKey(Key.LeftCtrl, true);
         Walk(game.Devices.Exit.X, game.Devices.Exit.Y - 12, true);
-        game.SetKey(Key.LeftCtrl, false);
+        game.SetGamepadKey(Key.LeftCtrl, false);
     }
 }

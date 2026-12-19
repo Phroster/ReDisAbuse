@@ -38,7 +38,7 @@ internal sealed class Program : Application
             var window = new PixelGameWindow(game, Factory.Width, Factory.Height, 2,
                 crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount)
             {
-                Title = "Disabuse  /  Level 1",
+                Title = "Disabuse",
                 Icon = new WindowIcon(icon)
             };
             desktop.MainWindow = window;

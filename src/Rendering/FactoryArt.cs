@@ -8,7 +8,23 @@ namespace Disabuse;
 /// </summary>
 internal static class FactoryArt
 {
-    public static LevelMap Map { get; private set; }
+    public static LevelMap Campaign { get; private set; }
+    // Legacy drawing and physics helpers share Map. Bind it only for the duration
+    // of a synchronous session callback, including transitions during that callback.
+    [ThreadStatic] private static Factory s_session;
+    public static LevelMap Map => s_session?.Level ?? Campaign;
+
+    internal readonly ref struct MapScope
+    {
+        private readonly Factory m_previous;
+        public MapScope(Factory game)
+        {
+            m_previous = s_session;
+            s_session = game;
+        }
+        public void Dispose() => s_session = m_previous;
+    }
+
     private static readonly Dictionary<string, Sprite> Sprites;
     static FactoryArt() => Sprites = Load();
     public static Sprite Get(string name) => Sprites[name];
@@ -76,8 +92,8 @@ internal static class FactoryArt
             else
                 images.Add(name, new Sprite(reader, palette));
         }
-        Map = System.Text.Json.JsonSerializer.Deserialize<LevelMap>(gzip);
-        Map.BuildCollision();
+        Campaign = System.Text.Json.JsonSerializer.Deserialize<LevelMap>(gzip);
+        Campaign.BuildCollision();
         return images;
     }
 }

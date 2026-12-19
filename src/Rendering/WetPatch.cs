@@ -1,7 +1,6 @@
 using System.Numerics;
 using DTC.Core.Gaming;
 using static Disabuse.Factory;
-using static Disabuse.FactoryArt;
 
 namespace Disabuse;
 
@@ -16,13 +15,13 @@ internal sealed class WetPatch
     private readonly int m_ceiling, m_dripPeriod, m_fallTicks;
     private readonly byte[] m_wet, m_gloss;
 
-    public WetPatch(int centre, int tileRow, int radius)
+    public WetPatch(LevelMap map, int centre, int tileRow, int radius)
     {
         m_left = centre - radius;
-        m_floor = Map.FloorBelow(centre, tileRow * LevelMap.TileHeight);
+        m_floor = map.FloorBelow(centre, tileRow * LevelMap.TileHeight);
         m_width = radius * 2;
         m_ceiling = m_floor - 1;
-        while (m_ceiling > 0 && !Map.Solid(centre, m_ceiling - 1)) m_ceiling--;
+        while (m_ceiling > 0 && !map.Solid(centre, m_ceiling - 1)) m_ceiling--;
         m_dripPeriod = 98 + (int)(ParticleNoise.RandomUnit(centre) * 75);
         m_fallTicks = (int)Math.Ceiling(Math.Sqrt((m_floor + BootInset - m_ceiling) / 0.16));
         m_wet = new byte[m_width * Depth];

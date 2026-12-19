@@ -13,20 +13,21 @@ internal static class WetFloor
         (3896, 97, 47), (3672, 110, 56), (4252, 110, 65)
     ];
 
-    public static readonly WetPatch[] Patches = Place().ToArray();
+    private static readonly WetPatch[] CampaignPatches = Place().ToArray();
+    public static WetPatch[] Patches => FactoryArt.Map == FactoryArt.Campaign ? CampaignPatches : [];
 
     private static IEnumerable<WetPatch> Place()
     {
         // Reserve the full grille at its snapped position before creating any
         // water, so reflections, landing dust and wet footprints all agree.
-        var map = FactoryArt.Map;
+        var map = FactoryArt.Campaign;
         foreach (var (centre, row, radius) in Locations)
         {
             int y = map.FloorBelow(centre, row * LevelMap.TileHeight) + Factory.BootInset;
             if (map.Lights.Any(l => Math.Abs(l.X - centre) < radius + LevelMap.TileWidth &&
                 SteamVent.TryLocate(map, l, out var vent) && Math.Abs(vent.Y - y) < 12 &&
                 Math.Abs(vent.X - centre) < radius + SteamVent.HalfWidth)) continue;
-            yield return new WetPatch(centre, row, radius);
+            yield return new WetPatch(map, centre, row, radius);
         }
     }
 

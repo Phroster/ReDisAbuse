@@ -7,7 +7,7 @@
 
 ## Shareware campaign
 
-- [ ] Add the optional training level (`level00.spe`).
+- [ ] Bring in the original training map (`level00.spe`) when available. The optional menu entry currently launches a new practice course.
 - [ ] Add Level 2 (`level02.spe`) and Level 3 (`level03.spe`).
 - [ ] Follow the map exits between levels and end the shareware campaign after Level 3. Check that autoplay can record a complete run.
 

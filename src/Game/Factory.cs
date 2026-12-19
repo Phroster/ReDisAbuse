@@ -16,7 +16,9 @@ internal sealed class Factory : IGameSession
     public const double RunSpeed = 3.65;
     // Collision follows the rear lip. The boots sit a little farther onto the tread.
     public const int BootInset = 6;
-    private readonly MapObject m_start = Map.Find("START");
+    internal LevelMap Level { get; private set; } = Campaign;
+    public bool UsingGamepad { get; private set; }
+    public bool Training => Level != Campaign;
     private readonly FloorFireMode m_fireMode;
     private readonly Cheats m_cheats;
     private bool m_invincible;
@@ -56,7 +58,7 @@ internal sealed class Factory : IGameSession
     private bool m_useRequested;
     private readonly FixedStepClock m_clock = new();
     private readonly HashSet<Key> m_keys = [], m_pad = [];
-    private readonly FactoryView m_view = new();
+    private FactoryView m_view;
     private readonly GameAudio m_audio;
     public SoundLoop FieldHum { get; }
     public SoundLoop FanWhirr { get; }
@@ -101,7 +103,7 @@ internal sealed class Factory : IGameSession
     public int Facing { get; private set; } = 1;
     // Keep the original combat area independent of how much scenery is visible.
     public double CombatLeft { get; private set; }
-    public double Camera => Math.Clamp(CombatLeft - (Width - StandardWidth) / 2, 0, Map.Width - Width);
+    public double Camera => Math.Clamp(CombatLeft - (Width - StandardWidth) / 2, 0, Level.Width - Width);
     public int RunFrame => m_runDistance / FrameTravel;
     public bool RunningLeft => m_speed < 0;
     public int BootOffset => !Walking || RunFrame % FramesPerStep == FramesPerStep - 1
@@ -198,25 +200,31 @@ internal sealed class Factory : IGameSession
     {
         Difficulty = m_preferred = m_title.Menu.Selected;
         DifficultySettings.Write(m_savePath, Difficulty);
-        Restart();
+        Restart(training: m_title.Menu.Training);
     }
 
     private void KeyChange(HashSet<Key> source, Key key, bool down)
     {
+        using var scope = new MapScope(this);
         if (!down)
         {
             source.Remove(key);
             if (source == m_keys) m_codeKeys.Remove(key);
             return;
         }
+        // The controller sends its west face button as LeftCtrl.
+        if (source == m_keys && key is Key.LeftCtrl or Key.RightCtrl) return;
         if (!source.Add(key)) return;
+        UsingGamepad = source == m_pad;
         if (key == Key.Escape)
         {
             if (OnTitle) m_title = null;
+            else if (Training) OpenMenu();
             else if (!AutoPlaying) Restart(autoPlay: true);
             source.Add(key);
             return;
         }
+        if (Training && key == Key.F9) return;
         if (key == Key.F9 || key == Key.Enter && Death != null && !AutoPlaying && CanRestore)
         {
             if (Revival is not { Rebuilding: true }) Restore();
@@ -237,7 +245,7 @@ internal sealed class Factory : IGameSession
         }
         if (key == Key.R || (Ended && key == Key.Enter))
         {
-            Restart();
+            Restart(training: Training);
             source.Add(key);
             return;
         }
@@ -259,9 +267,9 @@ internal sealed class Factory : IGameSession
             Weapons.Cycle(this, key == Key.OemComma ? -1 : 1);
         if ((key is Key.Up or Key.W) && Grounded && Devices.LiftUnder(X, Y) is { AtBottom: true })
             m_useRequested = true;
-        else if (key is Key.Space or Key.Up or Key.W or Key.Enter) m_jump = 7;
+        else if (key is Key.Up or Key.W || (source == m_pad && key is Key.Space or Key.Enter)) m_jump = 7;
         if (key is Key.Down or Key.S) m_useRequested = true;
-        if (key is Key.LeftCtrl or Key.RightCtrl)
+        if (source == m_pad && key == Key.LeftCtrl)
         {
             PointerTarget = null;
             m_fireRequested = true;
@@ -300,6 +308,8 @@ internal sealed class Factory : IGameSession
 
     public void Pointer(int x, int y, bool down, bool rightDown, bool pressed)
     {
+        using var scope = new MapScope(this);
+        if (pressed) UsingGamepad = false;
         if (OnTitle || AutoPlaying)
         {
             if (!OnTitle)
@@ -348,8 +358,14 @@ internal sealed class Factory : IGameSession
         PointerTarget = null;
     }
 
-    private void Restart(bool autoPlay = false, Checkpoint save = null, ColumnMelt melt = null)
+    private void Restart(bool autoPlay = false, Checkpoint save = null, ColumnMelt melt = null, bool training = false)
     {
+        using var scope = new MapScope(this);
+        if (m_view == null || Training != training)
+        {
+            Level = training ? TrainingCourse.Map : Campaign;
+            m_view = new FactoryView();
+        }
         m_title = null;
         m_audio?.StopEffects();
         FieldHum.Stop();
@@ -393,7 +409,7 @@ internal sealed class Factory : IGameSession
         m_view.Hud.Update(this, reset: true);
         if (save == null && m_cheats.FullAmmo) Weapons.Refill();
         Facing = save?.Facing ?? 1;
-        Place(save?.Station ?? m_start);
+        Place(save?.Station ?? Level.Find("START"));
         Ants = save?.Ants ?? LoadAnts();
         foreach (var ant in Ants) ant.PrepareJump(Ants);
         Smoke.Clear();
@@ -466,13 +482,14 @@ internal sealed class Factory : IGameSession
 
     public void Update(double elapsed)
     {
+        using var scope = new MapScope(this);
         if (Paused) return;
         m_audio?.Update(m_hum, elapsed);
         if (Death != null && (m_endTime += elapsed) >= 3.5)
         {
             var melt = new ColumnMelt(Width, Height, m_view.Draw(this), DeathMeltSeconds);
             var save = !AutoPlaying && CanRestore ? ReadCheckpoint() : null;
-            Restart(AutoPlaying, save, melt);
+            Restart(AutoPlaying, save, melt, Training);
             return;
         }
         m_clock.Advance(elapsed);
@@ -564,6 +581,12 @@ internal sealed class Factory : IGameSession
                 Transfer = null;
                 if (completed.IsExit)
                 {
+                    if (Training)
+                    {
+                        OpenMenu();
+                        m_title.Menu.Message = "TRAINING COMPLETE";
+                        return;
+                    }
                     m_report = new LevelReport(this, Tick - completed.Age + 1);
                     m_report.Capture(m_view.Draw(this));
                     return;
@@ -584,7 +607,7 @@ internal sealed class Factory : IGameSession
         Dust.RemoveAll(m_dustExpired);
         Smoke.RemoveAll(m_smokeExpired);
         bool use = m_useRequested && Death == null && !InTransit;
-        var station = use && !AutoPlaying && Grounded && m_savePath != null ? MapDevices.StationAt(X, Y) : null;
+        var station = use && !AutoPlaying && !Training && Grounded && m_savePath != null ? Devices.StationAt(X, Y) : null;
         m_useRequested = false;
         if (Devices.Update(Tick, X, Y, use, Ants)) Play("relay", 0.73f);
         Devices.Terrain.Update(this);
@@ -786,7 +809,7 @@ internal sealed class Factory : IGameSession
 
     private void UpdateShots()
     {
-        bool fire = m_fireRequested || Held(Key.LeftCtrl) || Held(Key.RightCtrl) || m_mouseDown;
+        bool fire = m_fireRequested || m_pad.Contains(Key.LeftCtrl) || m_mouseDown;
         m_fireRequested = false;
         foreach (var field in Fires) field.Update();
         Fires.RemoveAll(field => !field.Active);
@@ -1039,6 +1062,7 @@ internal sealed class Factory : IGameSession
 
     public void CopyFrame(Span<int> destination)
     {
+        using var scope = new MapScope(this);
         if (m_title != null) m_title.Draw(destination);
         else if (Won) m_report.Draw().CopyTo(destination);
         else

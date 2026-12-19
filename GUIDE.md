@@ -2,13 +2,21 @@
 
 ## Getting started
 
-Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Press Enter or Space, or click **Start Game**. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
+Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Choose **Start Game** or **Training** with Up / Down or W / S. Press Enter or Space to confirm, or click the option directly. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
 
 - **Easy** halves incoming damage. A brief glint helps you spot panels you can shoot open.
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
 Leave the title alone for eight seconds to watch the live demo on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
+
+## Training
+
+Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Press Down at the exit to return to the menu with **Start Game** selected.
+
+Training uses your chosen difficulty. Death or R restarts the course, and Esc returns to the menu. Training leaves the campaign checkpoint alone and ignores F9.
+
+## Starting the campaign
 
 Head left from the starting ledge to get down into the factory. Press Down near switches and in front of teleporters and the exit. On a lift, press Down to descend and Up to ride back.
 

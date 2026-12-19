@@ -18,9 +18,9 @@ internal sealed class MapDevices
     public readonly AntCrack[] Cracks = OfKind("ANT_CRACK").Select(o => new AntCrack(o)).ToArray();
     public readonly Pickup[] Pickups;
     private readonly Dictionary<int, Pickup> m_pickupsById;
-    private readonly MapObject m_mover = Map.Find("SWITCH_MOVER");
+    private readonly MapObject m_mover = Map.Objects.SingleOrDefault(o => o.Kind == "SWITCH_MOVER");
     private readonly MapObject m_station, m_packSensor, m_padSensor;
-    private static readonly MapObject[] Stations = OfKind("RESTART_POSITION");
+    private readonly MapObject[] Stations = OfKind("RESTART_POSITION");
     public readonly BreakableTerrain Terrain;
     public readonly MapObject Exit = Map.Find("NEXT_LEVEL");
     private readonly int[] m_frames = new int[Map.Objects.Length + 1];
@@ -41,10 +41,13 @@ internal sealed class MapDevices
         Pickups = items.Select(o => new Pickup(o, Terrain)).ToArray();
         m_pickupsById = Pickups.ToDictionary(p => p.Id);
         // The station and the inverted pickup sensor feed the mover's AND gate.
-        var gate = Map.Linked(m_mover);
-        m_station = Map.Linked(gate);
-        m_packSensor = Map.Linked(Map.Linked(gate, 1));
-        m_padSensor = Map.Objects.Single(o => o.Kind == "SENSOR" && o.Links.Contains(m_mover.Id));
+        if (m_mover != null)
+        {
+            var gate = Map.Linked(m_mover);
+            m_station = Map.Linked(gate);
+            m_packSensor = Map.Linked(Map.Linked(gate, 1));
+            m_padSensor = Map.Objects.Single(o => o.Kind == "SENSOR" && o.Links.Contains(m_mover.Id));
+        }
         // Shuffle each sensor's group once per wave. A minimum gap keeps even
         // opposing walls from releasing a pair on the same tick.
         var ambushes = Map.Objects.Where(o => o.Links.Length > 0 &&
@@ -73,7 +76,7 @@ internal sealed class MapDevices
         }
     }
 
-    public static MapObject StationAt(double x, double y)
+    public MapObject StationAt(double x, double y)
     {
         foreach (var station in Stations)
             if (Math.Abs(station.X - x) < 46 && Math.Abs(station.Y - y) < 64) return station;
@@ -108,7 +111,7 @@ internal sealed class MapDevices
             m_openedAt[i] = reader.ReadInt32();
             m_enabled[i] = reader.ReadBoolean();
         }
-        if (Enabled(m_mover)) RedirectPortal();
+        if (m_mover != null && Enabled(m_mover)) RedirectPortal();
         Terrain.Load(reader);
         foreach (var pickup in Pickups) pickup.Load(reader);
         foreach (var crack in Cracks) crack.Load(reader);
@@ -139,7 +142,7 @@ internal sealed class MapDevices
     {
         // Three panels unlock linked sections. The rocket cache has a single
         // wide wall instead. The fifth secret is the redirected firebomb pad.
-        int found = Enabled(m_mover) ? 1 : 0, total = 1;
+        int found = m_mover != null && Enabled(m_mover) ? 1 : 0, total = m_mover == null ? 0 : 1;
         foreach (var piece in Terrain.Sections)
         {
             if (piece.Trigger != null || !piece.OpensPassage && Map.Objects[piece.Id - 1].Kind != "HIDDEN_WALL_3WAL")
@@ -256,13 +259,13 @@ internal sealed class MapDevices
                 ? Math.Abs(x - sensor.X) <= sensor.OffX && Math.Abs(y - sensor.Y) <= sensor.OffY
                 : sensor.Senses(x, y);
         bool Near(MapObject obj, int range) => Math.Abs(x - obj.X) < range && Math.Abs(y - obj.Y) < 64;
-        if (use && Near(m_station, 46) && !Enabled(m_station))
+        if (use && m_station != null && Near(m_station, 46) && !Enabled(m_station))
         {
             m_enabled[m_station.Id] = true;
             clunk = true;
         }
         // Move the actual return pad once, leaving the shared level data untouched.
-        if (Enabled(m_station) && !Enabled(m_mover) && m_padSensor.Senses(x, y) && !PickupsCollected(m_packSensor))
+        if (m_station != null && Enabled(m_station) && !Enabled(m_mover) && m_padSensor.Senses(x, y) && !PickupsCollected(m_packSensor))
             RedirectPortal();
         foreach (var button in Switches)
         {
@@ -279,6 +282,11 @@ internal sealed class MapDevices
         foreach (var door in Gates)
         {
             var trigger = Map.Linked(door);
+            if (trigger.Kind == "SWITCH_ONCE")
+            {
+                Animate(door, Enabled(trigger), 5);
+                continue;
+            }
             if (trigger.Kind == "GATE_XOR")
             {
                 bool open = Enabled(Map.Linked(trigger)) ^ Enabled(Map.Linked(trigger, 1));

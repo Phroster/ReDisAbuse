@@ -118,6 +118,7 @@ internal sealed class FactoryView
             f.Text(left, top + 2, text, 2, Dark, opacity);
             f.Text(left, top, text, 2, text == "SAVED" ? Cyan : Orange, opacity);
         }
+        if (game.Training && game.PlayerVisible && !game.InTransit && !game.Paused) TrainingCourse.DrawHint(f, game);
         if (game.Paused) DrawPause();
         if (!game.PlayerVisible) return f.Pixels;
         var aim = pose.Crosshair;

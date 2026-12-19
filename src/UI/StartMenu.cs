@@ -11,10 +11,11 @@ internal sealed class StartMenu(Difficulty selection)
     private static readonly int Right = Width * 17 / 32;
     private static readonly int Middle = Right - (Width == StandardWidth ? 84 : 108);
     private static readonly int Row = Width == StandardWidth ? 310 : 326;
-    private static readonly int StartY = Width == StandardWidth ? 384 : 417;
-    private enum Target { None, Previous, Next, Start }
+    private static readonly int StartY = Width == StandardWidth ? 374 : 398;
+    private enum Target { None, Previous, Next, Start, Training }
     private (int X, int Y)? m_pointer;
     public Difficulty Selected { get; private set; } = selection;
+    public bool Training { get; private set; }
     public bool Active { get; private set; }
     public void Activate() => Active = true;
     public string Message { get; set; }
@@ -23,25 +24,37 @@ internal sealed class StartMenu(Difficulty selection)
     {
         if (Math.Abs(y - Row) <= 22 && x >= 2 * Middle - Right && x <= Right)
             return x < Middle ? Target.Previous : Target.Next;
-        if (Math.Abs(y - StartY) <= 23 && x >= Left - 6 && x < Left + 234) return Target.Start;
+        if (x >= Left - 6 && x < Left + 234)
+        {
+            if (Math.Abs(y - StartY) < 20) return Target.Start;
+            if (Math.Abs(y - StartY - 40) <= 20) return Target.Training;
+        }
         return Target.None;
     }
 
     public bool Pointer(int x, int y, bool click)
     {
         m_pointer = (x, y);
-        if (!click) return false;
-        return Choose(Hit(x, y));
+        var target = Hit(x, y);
+        if (target is Target.Start or Target.Training) Training = target == Target.Training;
+        return click && Choose(target);
     }
 
     public bool KeyDown(Key key)
     {
         m_pointer = null;
+        if (key is Key.Up or Key.Down or Key.W or Key.S)
+        {
+            Training = !Training;
+            Active = true;
+            Message = null;
+            return false;
+        }
         return Choose(key switch
         {
             Key.Left or Key.A => Target.Previous,
             Key.Right or Key.D => Target.Next,
-            Key.Enter or Key.Space => Target.Start,
+            Key.Enter or Key.Space => Training ? Target.Training : Target.Start,
             _ => Target.None
         });
     }
@@ -50,7 +63,11 @@ internal sealed class StartMenu(Difficulty selection)
     {
         Active = true;
         Message = null;
-        if (target == Target.Start) return true;
+        if (target is Target.Start or Target.Training)
+        {
+            Training = target == Target.Training;
+            return true;
+        }
         if (target is Target.Previous or Target.Next)
             Selected = (Difficulty)(((int)Selected + (target == Target.Next ? 1 : 2)) % 3);
         return false;
@@ -60,10 +77,10 @@ internal sealed class StartMenu(Difficulty selection)
     {
         var hover = m_pointer is { } p ? Hit(p.X, p.Y) : Target.None;
         int edge = 2 * Middle - Right;
-        for (int y = Row - 30; y < StartY + 30; y++)
+        for (int y = Row - 30; y < StartY + 70; y++)
         for (int x = 0; x < Right + 36; x++)
         {
-            int fade = Math.Min(Math.Min(y - Row + 30, StartY + 30 - y), Right + 36 - x);
+            int fade = Math.Min(Math.Min(y - Row + 30, StartY + 70 - y), Right + 36 - x);
             ref int pixel = ref f.Pixels[y * Width + x];
             pixel = PixelSurface.Blend(pixel, 0x060709, Math.Min(182, fade * 8));
         }
@@ -82,8 +99,9 @@ internal sealed class StartMenu(Difficulty selection)
             _ => "STANDARD DAMAGE / NO WALL HINTS"
         };
         f.Text(Left, (Row + StartY) / 2 - 6, Message ?? hint, 2, 0xd1d2cf);
-        Arrow(Left + 7, StartY, 1, Target.Start);
-        f.Text(Left + 28, StartY - 10, "START GAME", 4, hover == Target.Start ? White : Orange);
+        Arrow(Left + 7, StartY + (Training ? 40 : 0), 1, Target.None);
+        f.Text(Left + 28, StartY - 10, "START GAME", 4, !Training ? Orange : White);
+        f.Text(Left + 28, StartY + 30, "TRAINING", 4, Training ? Orange : White);
 
         if (m_pointer is { } cursor)
         {
@@ -97,7 +115,7 @@ internal sealed class StartMenu(Difficulty selection)
         void Arrow(int x, int y, int direction, Target target)
         {
             for (int i = 0; i < 6; i++)
-                f.Rect(x + direction * (4 - i * 2), y - i * 2, 2, i * 4 + 2, hover == target ? White : Orange);
+                f.Rect(x + direction * (4 - i * 2), y - i * 2, 2, i * 4 + 2, target != Target.None && hover == target ? White : Orange);
         }
     }
 }

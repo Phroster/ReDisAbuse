@@ -22,7 +22,7 @@ internal sealed class Foundry
     private readonly AmbientOcclusion m_occlusion;
 
     // Centre each grille on the ceiling lip. Stagger the blades and their light together.
-    public static ReadOnlySpan<VentilationFan> Fans => s_fans;
+    public static ReadOnlySpan<VentilationFan> Fans => Map == Campaign ? s_fans : [];
     private static readonly VentilationFan[] s_fans =
     [
         new(720, 30, 0, rpm: 6.5),     // Behind the starting wall
