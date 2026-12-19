@@ -403,6 +403,15 @@ internal static class PlayCheck
         var rounds = game.EnemyShots.Where(s => s.Velocity.Y > 0 && s.Y > guns[0].Y).ToArray();
         if (guns.Any(gun => !gun.Active) || rounds.Length == 0 || rounds.Max(s => s.Y) - rounds.Min(s => s.Y) < 8)
             throw new InvalidOperationException("Expected staggered fire from the five ceiling turrets.");
+        // The first kill under the switched battery used to pin both ends inside the floor.
+        int previous = game.Strands.Count;
+        for (int i = 0; i < 120 && game.Strands.Count == previous; i++) advance();
+        if (game.Strands.Count <= previous) throw new InvalidOperationException("Expected a turret kill to spawn strands.");
+        for (int i = 0; i < 30; i++) advance();
+        var layer = new PixelSurface(400, 220);
+        game.Strands[previous].Draw(layer, 1660, 1980, game.Devices);
+        if (!layer.Pixels.Any(pixel => pixel != 0))
+            throw new InvalidOperationException("Turret strands are hidden at floor level.");
         tap(Key.Down);
         for (int i = 0; i < 20; i++) advance();
         if (guns.Any(gun => gun.Active)) throw new InvalidOperationException("The turrets failed to close.");

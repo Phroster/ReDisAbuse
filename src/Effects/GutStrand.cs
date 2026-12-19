@@ -69,6 +69,13 @@ internal sealed class GutStrand
     private static bool Solid(MapDevices devices, Vector2 p) =>
         Map.Solid((int)p.X, (int)p.Y) || devices.StopsShot((int)p.X, (int)p.Y);
 
+    private static bool BackWallAt(Vector2 point)
+    {
+        int x = (int)point.X, y = (int)point.Y;
+        int tile = Map.Foreground[y / LevelMap.TileHeight][x / LevelMap.TileWidth];
+        return Get($"steel{tile}").Opaque(x % LevelMap.TileWidth, y % LevelMap.TileHeight);
+    }
+
     public static void Burst(List<GutStrand> strands, Factory game, int x, int y)
     {
         var origin = new Vector2(x, y);
@@ -100,9 +107,7 @@ internal sealed class GutStrand
                     break;
                 }
                 if (!allowRear || distance != (shortRay ? depth : reach)) continue;
-                int px = (int)point.X, py = (int)point.Y;
-                int tile = Map.Foreground[py / LevelMap.TileHeight][px / LevelMap.TileWidth];
-                if (!Get($"steel{tile}").Opaque(px % LevelMap.TileWidth, py % LevelMap.TileHeight)) continue;
+                if (!BackWallAt(point)) continue;
                 hits[count++] = new Anchor(point, true);
                 break;
             }
@@ -121,12 +126,14 @@ internal sealed class GutStrand
             float ab = Vector2.Distance(a, b);
             if (ab < 38 || ab > span) continue;
             bool bothRear = hits[i].Rear && hits[j].Rear;
-            if (arms < 3 && !bothRear && ab > best)
+            // A long floor-to-floor span sinks into the tiles. Prefer a raised end.
+            float pairScore = ab + (Math.Min(a.Y, b.Y) < y ? span : 0);
+            if (arms < 3 && !bothRear && pairScore > best)
             {
                 anchors[0] = hits[i];
                 anchors[1] = hits[j];
                 arms = 2;
-                best = ab;
+                best = pairScore;
             }
             if (!fork) continue;
             for (int k = j + 1; k < count; k++)
@@ -147,6 +154,25 @@ internal sealed class GutStrand
             }
         }
         if (arms == 0) return;
+        // In tall rooms the ceiling can be out of reach. Catch a low span on
+        // the rear wall, keeping the nearer solid anchor and the original length limits.
+        if (arms == 2 && anchors[0].Point.Y >= y && anchors[1].Point.Y >= y)
+        {
+            if (anchors[0].Rear || (!anchors[1].Rear &&
+                Vector2.DistanceSquared(origin, anchors[1].Point) < Vector2.DistanceSquared(origin, anchors[0].Point)))
+                (anchors[0], anchors[1]) = (anchors[1], anchors[0]);
+            var step = Vector2.Normalize(new Vector2(Noise() - 0.5f, -1));
+            Anchor raised = default;
+            for (int d = 1; d <= reach; d++)
+            {
+                var point = origin + step * d;
+                bool solid = Solid(game.Devices, point);
+                if (d >= 38 && Vector2.Distance(point, anchors[0].Point) <= span && (solid || BackWallAt(point)))
+                    raised = new Anchor(point, !solid);
+                if (solid) break;
+            }
+            if (raised != default) anchors[1] = raised;
+        }
         int branchRoot = 0;
         if (arms == 3 && Noise() < 0.28f)
         {
