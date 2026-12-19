@@ -15,7 +15,7 @@ internal sealed class LevelReport
     private const int Green = 0xb9ff75, White = 0xe1f1e9, Amber = 0xffba57;
     private readonly PixelSurface m_frame = new(Width, Height);
     private readonly int[] m_background = new int[Width * Height];
-    private readonly (string Label, int Value, int Total)[] m_rows;
+    private readonly (string Label, int Value, int? Total)[] m_rows;
     private int m_age;
     private readonly string m_heading;
 
@@ -36,14 +36,20 @@ internal sealed class LevelReport
         [
             ("KILLS", kills, enemies),
             ("ITEMS", devices.Pickups.Count(p => p.Collected), devices.Pickups.Length),
-            .. secrets.Total > 0 ? new[] { ("SECRETS", secrets.Found, secrets.Total) } : [],
-            ("TIME", elapsedTicks / 60, 0)
+            ("SECRETS", secrets.Found, secrets.Total),
+            ("TIME", elapsedTicks / 60, null)
         ];
     }
 
     public void Capture(ReadOnlySpan<int> exit) => exit.CopyTo(m_background);
 
-    private int Age(int row) => m_age - Intro - row * Interval;
+    private int Age(int row)
+    {
+        int age = m_age - Intro;
+        for (int i = 0; i < row; i++)
+            if (m_rows[i].Total != 0) age -= Interval;
+        return age;
+    }
 
     private int Count(int row, int age) =>
         (int)((long)m_rows[row].Value * Math.Clamp(age, 0, CountTicks) / CountTicks);
@@ -53,6 +59,7 @@ internal sealed class LevelReport
         m_age++;
         for (int i = 0; i < m_rows.Length; i++)
         {
+            if (m_rows[i].Total == 0) continue;
             int age = Age(i);
             if (age == CountTicks)
                 game.Play("tallylock", 0.72f, game.Camera + Width / 2);
@@ -113,13 +120,19 @@ internal sealed class LevelReport
 
     private void DrawRow(PixelSurface f, int x, int y, int index)
     {
-        var (label, _, total) = m_rows[index];
+        var (label, _, target) = m_rows[index];
         int age = Age(index);
         int count = Count(index, age);
-        int colour = total == 0 ? Amber : Green;
+        int colour = target == null ? Amber : Green;
         int lit = age < 0 ? 0x3b504c : colour;
         f.Text(x, y + 5, label, 3, age < 0 ? 0x537070 : 0xaac1bc);
-        if (total != 0)
+        if (target == 0)
+        {
+            f.Text(x + 360, y + 3, "N/A", 4, age < 0 ? 0x537070 : 0x99b3ae);
+            f.Rect(x, y + 39, PanelWidth - 56, 1, 0x233436);
+            return;
+        }
+        if (target is int total)
         {
             for (int i = 0; i < 26; i++)
             {
