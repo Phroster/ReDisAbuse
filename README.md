@@ -130,6 +130,10 @@ If macOS says Disabuse **is damaged** or **will damage your computer**, don't ov
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
 - **More levels.** I'd like to add levels 2 and 3, then see if the computer can play through the whole shareware campaign in one go.
 
+## Support
+
+If you've enjoyed this project, you can [buy me a coffee](https://buymeacoffee.com/deanthecoder) and help fuel my next questionable programming decision. ☕
+
 ## Credits
 
 The level layout, player, ants, machinery and industrial tiles come from Crack dot Com's original *Abuse* shareware release.
