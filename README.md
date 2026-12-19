@@ -16,35 +16,23 @@ I may have got a bit carried away with the explosions.
 
 [Watch the full Level 1 playthrough on YouTube](https://youtu.be/uTkGE_YHzrs) · All five secrets · 1080p60
 
-## A bit of history
+## Well, that escalated quickly
 
-There are a few games from my childhood that have really stuck with me.
+I wanted the ants to splatter a bit when they died. Somehow I ended up writing a small cloth simulation for their intestines.
 
-Seeing *Golden Axe* in the arcade for the first time was awesome. I used to spend hours just watching other people play it, rationing my coins so they'd last me the whole day. I recently had a go at [recreating Golden Axe](https://github.com/DeanTheCoder/GoldenAxe), adding a few effects of my own as a tribute to the original.
+They stick to the walls, sag under gravity and wobble when you walk past.
 
-*Wolfenstein 3D* was the first game that made me feel as though I was actually **in** the game. I spent ages on [Wolfenshine](https://github.com/DeanTheCoder/Wolfenshine), seeing how far I could push the lighting and other effects whilst keeping the look and feel I remembered.
+Obviously.
 
-And then there was *Abuse*.
+![The player waits for the ants to crawl under the ceiling guns, switches them on, then switches them off and walks through the wobbling strands of guts](img/guts.webp)
 
-I remember playing the shareware version and being bowled over by how atmospheric it was. The artwork was gorgeous, the animation was so smooth for the time, and those sound effects! I think it was the first game I'd played where I moved with the keyboard and aimed with the mouse. I could run away from the baddies whilst still shooting at them. :)
+## Mind the step
 
-Thankfully, Jonathan Clark, Dave Taylor and the team at Crack dot Com [released the source code and made the shareware artwork available for reuse](https://sources.debian.org/src/abuse/2.00-12/README/). It's quite something to be able to look through the code of a game you loved as a kid and find out how they did it.
+There's a knack to using firebombs here. Lob one over the edge, let it bounce into the pack and wait for the flames to die down before jumping in after it.
 
-I actually started Disabuse a long time ago and only recently came back to it. I've been coding for over 35 years now, so I've built up quite a library of code for real-time effects, from particle systems and lighting to fluid simulation. I've also spent a fair bit of time [writing shaders for the GPU on Shadertoy](https://www.shadertoy.com/user/dean_the_coder), so this project allows me to pull much of that together into a single project.
+I'm still working on that last bit.
 
-For Disabuse I wanted to see what I could do with a modern CPU. I wrote my own game engine from scratch in C#, without Unity, Unreal or Godot. I used the original *Abuse* code as a reference for how the game plays, and kept the original artwork with a few tweaks applied on the fly.
-
-If you run past a vent and think *“Hang on, did the steam actually do that in the original?”* I'll consider that a win. :)
-
-## What I added
-
-- **Simulated fire and smoke.** Firebombs skip along the floor, setting fire to anything unfortunate enough to get in the way. Even the charred ants smoulder for a few seconds.
-- **Dynamic lighting and shadows.** Plasma bolts light up the room as they fly past. Watch your shadow soften as it crosses a pane of glass, then sharpen again on the steel frame.
-- **Little touches around the factory.** Dust drifts through the light. The ventilation fans all turn at different speeds, and you can hear the difference as you walk past. When the floor gives way, the green strips turn red and alarm lights sweep across the walls.
-- **A new industrial soundtrack.** You can hear a lift whirring, the crackle of a nearby force field and, when things get desperate, your own breathing inside the helmet.
-- **A bit of a mess.** Blood runs down the walls and pools on the floor. Walk through it and you'll leave a trail. Puddles reflect the action and wet footprints dry behind you.
-- **A live demo.** Leave the game running and watch the computer play from start to finish. It knows where the secrets are, too.
-- **Widescreen and CRT scanlines.** You can see further down the corridors. I've also smoothed the diagonals on the ramps and added a little shading where the walls meet the floor.
+![Firebombs bounce into a pack of ants, setting them alight and leaving smoke hanging over the floor](img/firebombs.webp)
 
 ## Keep an eye on the ceiling
 
@@ -76,11 +64,11 @@ Leave less than two seconds between letters. You'll hear a confirmation on the l
 
 </details>
 
-Remember all those hours I spent watching *Golden Axe* in the arcade? That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play the whole level for you. It'll even show you where all five secrets are hidden.
+I spent hours watching *Golden Axe* in the arcade. That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play the whole level for you. It'll even show you where all five secrets are hidden.
 
 For the full effect, leave the CRT scanlines on and watch the title carefully. Every so often the **DIS** disappears for a couple of frames.
 
-![The DIS in Disabuse flickers out, briefly revealing the original name](img/title.webp)
+![The DIS in Disabuse flickers out, briefly revealing the original name before the difficulty and training menu fades in](img/title.webp)
 
 I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spinning disc ricocheting down those steel corridors could be a lot of fun. Especially if I can duck on the way back.
 
@@ -123,16 +111,42 @@ Only follow these steps if you downloaded Disabuse directly from [GitHub Release
 
 If macOS says Disabuse **is damaged** or **will damage your computer**, don't override the warning. See [Apple's guide to opening apps safely](https://support.apple.com/en-gb/102445).
 
+## What I added
+
+- **Simulated fire and smoke.** Firebombs skip along the floor, setting fire to anything unfortunate enough to get in the way. Even the charred ants smoulder for a few seconds.
+- **Dynamic lighting and shadows.** Plasma bolts light up the room as they fly past. Watch your shadow soften as it crosses a pane of glass, then sharpen again on the steel frame.
+- **Little touches around the factory.** Dust drifts through the light. The ventilation fans all turn at different speeds, and you can hear the difference as you walk past. When the floor gives way, the green strips turn red and alarm lights sweep across the walls.
+- **A new industrial soundtrack.** You can hear a lift whirring, the crackle of a nearby force field and, when things get desperate, your own breathing inside the helmet.
+- **A bit of a mess.** Blood runs down the walls and pools on the floor. Walk through it and you'll leave a trail. Puddles reflect the action and wet footprints dry behind you.
+- **A live demo.** Leave the game running and watch the computer play from start to finish. It knows where the secrets are, too.
+- **Widescreen and CRT scanlines.** You can see further down the corridors. I've also smoothed the diagonals on the ramps and added a little shading where the walls meet the floor.
+
+## A bit of history
+
+There are a few games from my childhood that have really stuck with me.
+
+Seeing *Golden Axe* in the arcade for the first time was awesome. I used to spend hours just watching other people play it, rationing my coins so they'd last me the whole day. I recently had a go at [recreating Golden Axe](https://github.com/DeanTheCoder/GoldenAxe), adding a few effects of my own as a tribute to the original.
+
+*Wolfenstein 3D* was the first game that made me feel as though I was actually **in** the game. I spent ages on [Wolfenshine](https://github.com/DeanTheCoder/Wolfenshine), seeing how far I could push the lighting and other effects whilst keeping the look and feel I remembered.
+
+And then there was *Abuse*.
+
+I remember playing the shareware version and being bowled over by how atmospheric it was. The artwork was gorgeous, the animation was so smooth for the time, and those sound effects! I think it was the first game I'd played where I moved with the keyboard and aimed with the mouse. I could run away from the baddies whilst still shooting at them. :)
+
+Thankfully, Jonathan Clark, Dave Taylor and the team at Crack dot Com [released the source code and made the shareware artwork available for reuse](https://sources.debian.org/src/abuse/2.00-12/README/). It's quite something to be able to look through the code of a game you loved as a kid and find out how they did it.
+
+I actually started Disabuse a long time ago and only recently came back to it. I've been coding for over 35 years now, so I've built up quite a library of code for real-time effects, from particle systems and lighting to fluid simulation. I've also spent a fair bit of time [writing shaders for the GPU on Shadertoy](https://www.shadertoy.com/user/dean_the_coder), so this project allows me to pull much of that together into a single project.
+
+For Disabuse I wanted to see what I could do with a modern CPU. I wrote my own game engine from scratch in C#, without Unity, Unreal or Godot. I used the original *Abuse* code as a reference for how the game plays, and kept the original artwork with a few tweaks applied on the fly.
+
+If you run past a vent and think *“Hang on, did the steam actually do that in the original?”* I'll consider that a win. :)
+
 ## What's next?
 
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
 - **More levels.** I'd like to add levels 2 and 3, then see if the computer can play through the whole shareware campaign in one go.
-
-## Support
-
-If you've enjoyed this project, you can [buy me a coffee](https://buymeacoffee.com/deanthecoder) and help fuel my next questionable programming decision. ☕
 
 ## Credits
 
@@ -145,3 +159,7 @@ Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12
 - **Collapsing floor** — [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 I built Disabuse with some help from OpenAI Codex, often pulling in my hand-written code from my other projects to help build this new one.
+
+## Support
+
+If you've enjoyed this project, you can [buy me a coffee](https://buymeacoffee.com/deanthecoder) and help fuel my next questionable programming decision. ☕
