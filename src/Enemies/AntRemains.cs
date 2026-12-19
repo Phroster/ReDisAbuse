@@ -36,7 +36,7 @@ internal sealed class AntRemains
         m_burstTick = game.Tick;
         int x = ant.X, y = ant.CentreY;
         GutStrand.Burst(game.Strands, game, x, y);
-        game.PlayBurst(x);
+        game.PlayBurst(ant);
         for (int side = -1; side <= 1; side += 2)
         {
             game.WallBlood.Spray(x + side * 8, y, game.Tick, side, true);

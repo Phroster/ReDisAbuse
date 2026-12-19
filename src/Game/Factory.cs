@@ -28,7 +28,8 @@ internal sealed class Factory : IGameSession
     private readonly int? m_fixedSeed;
     private readonly string m_savePath;
     private int m_nextSquelch, m_squelch;
-    private Random m_goreRandom;
+    private Random m_goreRandom, m_soundRandom;
+    private int m_nextAntCall, m_nextAntDeath, m_blueCallUntil;
     private readonly Predicate<LandingDust> m_dustExpired;
     private readonly Predicate<SmokePuff> m_smokeExpired;
     private readonly Predicate<SparkBurst> m_sparksExpired;
@@ -64,7 +65,7 @@ internal sealed class Factory : IGameSession
     public SoundLoop FanWhirr { get; }
     public SoundLoop Breathing { get; }
     public SoundLoop SpeedMotor { get; }
-    private readonly MusicTrack m_hum = new(Sound("turbine"), 0.55f) { LoopWholeTrack = true };
+    private readonly MusicTrack m_hum = new(Sound("factory"), 0.42f) { LoopWholeTrack = true };
     private double m_speed, m_rise;
     private int m_jump, m_grace, m_footfall, m_antLanding, m_antShot, m_antStep;
     private int m_nextTurretSound;
@@ -166,23 +167,58 @@ internal sealed class Factory : IGameSession
     }
 
     private static string Sound(string name) => Path.Combine(AppContext.BaseDirectory, "Sounds", name + ".wav");
-    internal event Action<string, float, float> SoundPlayed;
+    internal event Action<string, float, float, float> SoundPlayed;
 
-    internal void Play(string name, float volume = 1, double? sourceX = null)
+    internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null)
     {
+        float variation = name switch
+        {
+            "impact" or "burst" or "blast" or "fracture" => 0.055f,
+            _ when name.StartsWith("squelch", StringComparison.Ordinal) => 0.08f,
+            _ when ant != null => 0.03f,
+            _ => 0
+        };
+        float pitch = ant?.VoicePitch ?? 1;
+        if (variation > 0) pitch *= 1 + variation * (2 * m_soundRandom.NextSingle() - 1);
         float pan = (float)Math.Clamp(((sourceX ?? X) - Camera) / Width, 0, 1);
-        m_audio?.Play(Sound(name), pan, volume);
-        SoundPlayed?.Invoke(name, pan, volume);
+        // Keep some of a warning call in both ears, even just off screen.
+        if (name is "antcall" or "antdeath") pan = 0.16f + 0.68f * pan;
+        // Give a blue warning priority over other kills in the same volley.
+        if (Tick < m_blueCallUntil && ant?.Blue != true)
+        {
+            if (name == "antdeath") volume *= 0.35f;
+            if (name is "burst" or "impact") volume *= 0.58f;
+        }
+        m_audio?.Play(Sound(name), pan, volume, pitch);
+        SoundPlayed?.Invoke(name, pan, volume, pitch);
     }
 
     public bool RollAntBurst() => m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
 
-    public void PlayBurst(int x)
+    public void AntCall(Ant ant, bool dying = false)
     {
+        // Keep a brood from drowning out the weapons. Let a blue ant cut through.
+        if (!ant.Blue && Tick < (dying ? m_nextAntDeath : m_nextAntCall)) return;
+        double distance = Math.Max(Math.Abs(ant.X - X), Math.Abs(ant.CentreY - Y) * 1.5);
+        if (distance >= 580) return;
+        if (dying) m_nextAntDeath = Tick + 10;
+        else if (ant.Blue) m_blueCallUntil = m_nextAntCall = Tick + 36;
+        else m_nextAntCall = Tick + 17;
+        // Alerts start around 440 pixels away. Save most of the rolloff for
+        // distant deaths so the first call carries over a landing or explosion.
+        float gain = (ant.Blue ? 0.98f : 0.88f) * (float)(1 - 0.2 * Math.Min(distance / 440, 1));
+        if (distance > 440) gain *= (float)((580 - distance) / 140);
+        if (dying) gain *= 0.78f;
+        Play(dying ? "antdeath" : "antcall", gain, ant.X, ant);
+    }
+
+    public void PlayBurst(Ant ant)
+    {
+        int x = ant.X;
         if (Tick < m_nextSquelch || x < Camera - 80 || x > Camera + Width + 80) return;
         m_nextSquelch = Tick + 7;
         Play("fracture", 0.34f, x);
-        Play("squelch" + m_squelch++ % 3, 0.55f, x);
+        Play("squelch" + m_squelch++ % 3, 0.55f, x, ant);
     }
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
@@ -392,6 +428,8 @@ internal sealed class Factory : IGameSession
         AntRandom = save?.Random ?? new Random(Seed);
         // Cosmetic rolls must not change enemy behaviour.
         m_goreRandom = new Random(Seed ^ Tick ^ 0x47a1);
+        m_soundRandom = new Random(Seed ^ Tick ^ 0x50ad);
+        m_nextAntCall = m_nextAntDeath = m_blueCallUntil = 0;
         StationMessage = null;
         // Starting a fresh run keeps the file for F9 without automatically
         // jumping into a previous run on the first death.
@@ -802,7 +840,7 @@ internal sealed class Factory : IGameSession
             !ClearPath(x, y, targetX, targetY)) return false;
         EnemyShots.Add(new EnemyShot(x, y, targetX, targetY));
         // Separate voices so a player shot on the same tick can't cut this one off.
-        Play("antshot" + (m_antShot++ % 3), 0.4f, x);
+        Play("antshot" + (m_antShot++ % 3), 0.4f, x, ant);
         return true;
     }
 
@@ -841,7 +879,7 @@ internal sealed class Factory : IGameSession
                 enemy.Damage(this, PlasmaBolt.Damage, bolt.X, bolt.DirectionX);
                 Sparks.Add(new SparkBurst(bolt.X, bolt.Y, Tick, bolt.ImpactNormal, organic: true));
             }
-            Play("impact", enemy == null ? 0.29f : 0.75f);
+            Play("impact", enemy == null ? 0.29f : 0.75f, ant: enemy);
         }
     }
 
@@ -897,21 +935,23 @@ internal sealed class Factory : IGameSession
         Dust.Add(new LandingDust(x, y + BootInset, Tick, (speed - 3) / 11));
     }
 
-    public void AntFootfall(int x, int y, bool ceiling)
+    public void AntFootfall(Ant ant, int y, bool ceiling)
     {
+        int x = ant.X;
         double dx = X - x, dy = Y - 28 - y;
         double distance = Math.Sqrt(dx * dx + dy * dy);
         if (distance >= 400 || Math.Abs(y - CameraY - Height / 2) > Height / 2) return;
         float gain = (ceiling ? 0.28f : 0.24f) * (float)(1 - distance * distance / (400 * 400));
-        Play((ceiling ? "crawl" : "scuttle") + (m_antStep++ % 4), gain, x);
+        Play((ceiling ? "crawl" : "scuttle") + (m_antStep++ % 4), gain, x, ant);
     }
 
-    public void AntLanded(int x, int y, float speed)
+    public void AntLanded(Ant ant, float speed)
     {
+        int x = ant.X, y = ant.Y;
         if (speed <= 3 || x < Camera - 48 || x > Camera + Width + 48 ||
             y < CameraY || y > CameraY + Height + 48) return;
         KickUpDust(x, y, speed);
-        Play("antland" + (m_antLanding++ % 5), 0.04f * speed, x);
+        Play("antland" + (m_antLanding++ % 5), 0.04f * speed, x, ant);
     }
 
     internal void MoveWithRock(FallingRock rock, int delta)

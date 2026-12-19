@@ -40,8 +40,8 @@ with tempfile.TemporaryDirectory() as temp:
         if game.wait():
             raise subprocess.CalledProcessError(game.returncode, command)
     count = int(video.with_suffix(".mp4.frames").read_text()) * 400
-    bed = sound("turbine", 2).reshape(-1, 2)
-    mix = np.resize(bed, (count, 2)) * 0.55
+    bed = sound("factory", 2).reshape(-1, 2)
+    mix = np.resize(bed, (count, 2)) * 0.42
     mix[:8400] *= np.linspace(0, 1, 8400)[:, None]
     loops = {name: sound(name) for name in ("field", "breath", "speed", "fan")}
     positions = {}
@@ -72,9 +72,16 @@ with tempfile.TemporaryDirectory() as temp:
             mix[start:end] += block[:, None] * np.linspace(last_gain, level, n)
             positions[name] = end, phase % len(samples), level
             continue
-        samples = sound(name)[:count-start] * float(gain) * 0.8
+        samples = sound(name)
+        if pitch and float(pitch[0]) != 1:
+            offsets = np.arange(0, len(samples), float(pitch[0]))
+            samples = np.interp(offsets, np.arange(len(samples)), samples)
+        samples = samples[:count-start] * float(gain) * 0.8
         mix[start:start + len(samples)] += samples[:,None] * np.sqrt([1-float(pan), float(pan)])
     mix[-7200:] *= np.linspace(1, 0, 7200)[:,None]
+    # Soften only the loudest peaks when several voices and blasts overlap.
+    peaks = np.abs(mix) > 30000
+    mix[peaks] = np.sign(mix[peaks]) * (30000 + 2767 * np.tanh((np.abs(mix[peaks]) - 30000) / 2767))
     subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(video),
                     "-f", "s16le", "-ar", "24000", "-ac", "2", "-i", "pipe:0",
                     "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k",

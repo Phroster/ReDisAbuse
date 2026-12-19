@@ -140,6 +140,8 @@ The level layout, player, ants, machinery and industrial tiles come from Crack d
 
 Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12/README/) excludes Bobby Prince's original sound effects. Disabuse includes no original sound, music or retail-only data.
 
-The collapsing floor uses [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). `Sounds/blast.wav` uses the full 12.3-second high-quality preview, levelled and converted to 24 kHz mono.
+- **Factory ambience** — [Construction site by newlocknew](https://freesound.org/people/newlocknew/sounds/880644/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). I slowed, filtered and crossfaded two excerpts over the turbine hum.
+- **Ant voices** — [CVLTIV8R’s alien vocal](https://freesound.org/people/CVLTIV8R/sounds/803951/) layered with Breviceps’ [attack snarl](https://freesound.org/people/Breviceps/sounds/466830/) and [dragon growls](https://freesound.org/people/Breviceps/sounds/479380/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Collapsing floor** — [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
-I built Disabuse with some help from OpenAI Codex.
+I built Disabuse with some help from OpenAI Codex, often pulling in my hand-written code from my other projects to help build this new one.

@@ -42,4 +42,4 @@ The game builds with the assets in this repository.
 
 The build embeds `Factory.art.gz`. To regenerate it, download [abuse-lib_2.00.orig.tar.gz](https://archive.debian.org/debian/pool/main/a/abuse-lib/abuse-lib_2.00.orig.tar.gz) and run `python pack_art.py abuse-lib_2.00.orig.tar.gz`. The script checks the archive's SHA-256 and compares each art file against its pinned [abuse-game Git blob ID](https://github.com/darealshinji/abuse-game/tree/e5d094aea480918767ed91f34a73be9e344702e3/data/art) before packing selected graphics, their palettes and the first campaign map from the archive.
 
-Run `python make_audio.py` with NumPy to regenerate the synthesised effects. Keep `Sounds/blast.wav` alongside them. The explosion sample and shareware data credits are in the [README](README.md#credits).
+Run `python make_audio.py` with NumPy to regenerate the synthesised effects. Keep `factory.wav`, `blast.wav`, `antcall.wav` and `antdeath.wav` in `Sounds`. The game and recorder use the finished mix in `factory.wav`. The generator only rebuilds its dry turbine layer. The sample and shareware data credits are in the [README](README.md#credits).

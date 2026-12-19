@@ -15,6 +15,7 @@ internal static class PlayCheck
         CheckDifficulty();
         CheckTraining();
         CheckStrandLifetime();
+        CheckAntVoices();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
@@ -33,7 +34,7 @@ internal static class PlayCheck
         bool sawStrands = false;
         int lastSquelch = -60;
         int shots = 0, firebombs = 0, fields = 0, recordingTick = 0;
-        game.SoundPlayed += (name, pan, volume) =>
+        game.SoundPlayed += (name, pan, volume, pitch) =>
         {
             if (name.StartsWith("squelch", StringComparison.Ordinal))
             {
@@ -43,7 +44,7 @@ internal static class PlayCheck
             }
             if (name is "discharge" or "thump" or "launch") shots++;
             if (name == "thump" && game.Weapons.Selected == PickupKind.Firebombs) firebombs++;
-            cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume}"));
+            cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume} {pitch}"));
         };
         var crt = new CrtMask(Factory.Width, Factory.Height, Factory.Width * 2, Factory.Height * 2,
             crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount);
@@ -128,6 +129,27 @@ internal static class PlayCheck
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    private static void CheckAntVoices()
+    {
+        using var game = new Factory(false, seed: 0);
+        var spawn = new MapObject(1, "HIDDEN_ANT", (int)game.X, (int)game.Y, 0, [], Health: 10);
+        var random = new Random(42);
+        var normal = new Ant(spawn, random);
+        var blue = new Ant(spawn with { Variant = 1 }, random);
+        var pitches = new List<float>();
+        game.SoundPlayed += (_, _, _, pitch) => pitches.Add(pitch);
+        game.AntCall(normal);
+        game.AntCall(blue);
+        if (pitches.Count != 2 || pitches[0] < 0.92f || pitches[1] > 0.81f)
+            throw new InvalidOperationException("Expected a distinct, deeper blue ant call.");
+        pitches.Clear();
+        for (int i = 0; i < 8; i++) game.Play("scuttle0", ant: blue);
+        if (pitches.Min() == pitches.Max() || pitches.Any(p => Math.Abs(p / blue.VoicePitch - 1) > 0.031f))
+            throw new InvalidOperationException("Ant pitch should vary slightly around its own voice.");
+        game.Play("saved");
+        if (pitches[^1] != 1) throw new InvalidOperationException("Save confirmation pitch changed.");
     }
 
     private static void CheckStrandLifetime()

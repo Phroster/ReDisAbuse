@@ -50,7 +50,7 @@ internal sealed class Ant
     private MovingFire m_fire;
     private int m_burnLeft, m_burnDamage, m_burnOffset;
     private float m_rise, m_fraction;
-    private bool m_dodge;
+    private bool m_dodge, m_called;
 
     public int X { get; private set; }
     public int Y { get; private set; }
@@ -58,6 +58,7 @@ internal sealed class Ant
     public AntRemains Remains { get; private set; }
     public CocoonMotion Pod { get; private set; }
     private bool Hanging => m_action == Action.Hanging;
+    public float VoicePitch { get; }
     public bool Blue => m_spawn.Variant == 1;
     public bool FiringFromCeiling => m_action == Action.CeilingFire;
     public bool Visible => Health > 0 && m_action != Action.Hidden;
@@ -85,7 +86,10 @@ internal sealed class Ant
         if (spawn.Kind == "ANT_CRACK")
             spawn = spawn with { Id = Map.Objects.Length + index + 1, Health = spawn.Variant == 1 ? 50 : 15 };
         m_spawn = spawn;
-        m_random = new Random(random.Next());
+        // Reuse the spawn seed without advancing either gameplay random stream.
+        int seed = random.Next();
+        VoicePitch = (Blue ? 0.68f : 0.95f) + 0.10f * (float)ParticleNoise.RandomUnit(seed);
+        m_random = new Random(seed);
         m_reaction = m_random.Next(-3, 4);
         m_rangeBias = m_random.Next(-30, 31);
         m_action = spawn.State switch { 15 => Action.Hanging, 16 => Action.Hidden, _ => Action.Waiting };
@@ -200,6 +204,7 @@ internal sealed class Ant
     {
         Health = Math.Max(0, Health - amount);
         if (Health > 0) return;
+        game.AntCall(this, dying: true);
         Remains = new AntRemains(this, game, Facing < 0, Burning, impactOffset);
         m_fire = null;
     }
@@ -319,6 +324,12 @@ internal sealed class Ant
             return;
         }
 
+        // Some broods emerge several rooms away. Announce them on approach.
+        if (!m_called && range < 440 && Math.Abs(dy) < 240)
+        {
+            game.AntCall(this);
+            m_called = true;
+        }
         if (Grounded && m_recovery > 0) m_recovery--;
         if (Grounded && game.Tick - m_lastHit < 9) return;
         m_age++;
@@ -469,7 +480,7 @@ internal sealed class Ant
         if (backwards && m_stride == 0) m_stride = Running.Length * FrameTravel;
         m_stride += backwards ? -1 : 1;
         if (m_stride % (5 * FrameTravel) == 0)
-            game.AntFootfall(X, ceiling ? Y - CeilingHeight : Y, ceiling);
+            game.AntFootfall(this, ceiling ? Y - CeilingHeight : Y, ceiling);
     }
 
     private bool Step(MapDevices devices, int direction)
@@ -562,7 +573,7 @@ internal sealed class Ant
             else if (Blocked(game.Devices, X, Y + 1))
             {
                 Y++;
-                game.AntLanded(X, Y, m_rise);
+                game.AntLanded(this, m_rise);
                 m_rise = m_fraction = 0;
                 Begin(Action.Landing);
                 return;
