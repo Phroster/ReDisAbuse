@@ -10,7 +10,7 @@ namespace Disabuse;
 /// </summary>
 internal sealed class GutStrand
 {
-    private const int Links = 8, Lifetime = 24 * 60, Capacity = 26;
+    private const int Links = 8, Capacity = 24, FadeTicks = 2 * 60;
     private readonly Vector2[] m_points, m_previous;
     private readonly float[] m_lengths;
     private readonly bool[] m_attached;
@@ -18,7 +18,8 @@ internal sealed class GutStrand
     private readonly float m_phase;
     private const int ShootTicks = 16;
     private readonly int m_branchRoot;
-    private int m_age;
+    private int m_age, m_fadeTicks;
+    private bool m_sleeping;
     private readonly record struct Anchor(Vector2 Point, bool Rear);
     private readonly bool[] m_backWall;
     public bool Foreground { get; }
@@ -181,7 +182,6 @@ internal sealed class GutStrand
             }
             if (branchRoot != 0) arms++;
         }
-        if (strands.Count >= Capacity) strands.RemoveAt(0);
         strands.Add(new GutStrand(origin, anchors[..arms], branchRoot, foreground, Noise() < 0.5f ? -4 : 4));
     }
 
@@ -189,6 +189,7 @@ internal sealed class GutStrand
 
     public void Stir(SteamWake wake)
     {
+        if (m_sleeping) return;
         var centre = new Vector2(wake.X, wake.Y);
         float radius = wake.Projectile ? 23 : 54;
         var push = new Vector2(wake.Dx, wake.Dy) * (wake.Projectile ? 0.045f : 0.14f);
@@ -206,9 +207,41 @@ internal sealed class GutStrand
         return (i - 1) % Links == 0 ? 0 : i - 1;
     }
 
-    public bool Update(MapDevices devices)
+    public static void UpdateAll(List<GutStrand> strands, MapDevices devices, int cx, int cy)
     {
-        if (++m_age >= Lifetime) return false;
+        // Count supported sets newest first. A fade already in progress finishes
+        // even if another set loses its last anchor in the meantime.
+        int kept = 0;
+        for (int i = strands.Count - 1; i >= 0; i--)
+        {
+            var strand = strands[i];
+            if (!strand.Supported(devices))
+            {
+                strands.RemoveAt(i);
+                continue;
+            }
+            if (strand.m_fadeTicks > 0 || kept >= Capacity)
+            {
+                if (++strand.m_fadeTicks >= FadeTicks)
+                {
+                    strands.RemoveAt(i);
+                    continue;
+                }
+            }
+            else kept++;
+
+            strand.m_age++;
+            strand.m_sleeping = !strand.NearCamera(cx, cy);
+            if (!strand.m_sleeping) strand.Simulate(devices);
+        }
+    }
+
+    private bool NearCamera(int cx, int cy) =>
+        Math.Abs(m_origin.X - cx - Factory.Width / 2) <= Factory.Width / 2 + 270 &&
+        Math.Abs(m_origin.Y - cy - Factory.Height / 2) <= Factory.Height / 2 + 270;
+
+    private bool Supported(MapDevices devices)
+    {
         // A door can open or a floor plate can give way. The released end
         // hangs from the remaining anchors instead of sticking to empty air.
         bool supported = false;
@@ -218,7 +251,11 @@ internal sealed class GutStrand
             m_attached[arm] = m_backWall[arm] || Solid(devices, m_points[(arm + 1) * Links]);
             supported |= m_attached[arm];
         }
-        if (!supported) return false;
+        return supported;
+    }
+
+    private void Simulate(MapDevices devices)
+    {
         for (int i = 0; i < m_points.Length; i++)
         {
             if (Pinned(i)) continue;
@@ -243,18 +280,16 @@ internal sealed class GutStrand
         }
         for (int i = 0; i < m_points.Length; i++)
             if (!Pinned(i) && Solid(devices, m_points[i])) m_points[i] = m_previous[i];
-        return true;
     }
 
     public void Draw(PixelSurface frame, int cx, int cy, MapDevices devices)
     {
+        if (!NearCamera(cx, cy)) return;
         var camera = new Vector2(cx, cy);
-        if (Math.Abs(m_origin.X - cx - frame.Width / 2) > frame.Width / 2 + 270 ||
-            Math.Abs(m_origin.Y - cy - frame.Height / 2) > frame.Height / 2 + 270) return;
         float reach = Math.Min(1, (m_age + 1) / (float)ShootTicks);
         float branchReach = Math.Clamp(reach * 2 - 1, 0, 1);
         var joint = Vector2.Lerp(m_origin, m_points[m_branchRoot], reach);
-        int fade = Math.Min(255, (Lifetime - m_age) * 4);
+        int fade = 255 * (FadeTicks - m_fadeTicks) / FadeTicks;
         Vector2 Point(int i) => (i > 3 * Links
             ? Vector2.Lerp(joint, m_points[i], branchReach)
             : Vector2.Lerp(m_origin, m_points[i], reach)) - camera;

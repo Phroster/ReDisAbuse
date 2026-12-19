@@ -14,6 +14,7 @@ internal static class PlayCheck
         CheckMirroredCrop();
         CheckDifficulty();
         CheckTraining();
+        CheckStrandLifetime();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
@@ -127,6 +128,35 @@ internal static class PlayCheck
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    private static void CheckStrandLifetime()
+    {
+        using var game = new Factory(false, seed: 0);
+        var strands = game.Strands;
+        void Burst() => GutStrand.Burst(strands, game, (int)game.X, (int)game.Y - 30);
+        void Advance(int ticks, int camera)
+        {
+            for (int i = 0; i < ticks; i++) GutStrand.UpdateAll(strands, game.Devices, camera, 0);
+        }
+
+        Burst();
+        Advance(25 * 60, 0);
+        if (strands.Count != 1) throw new InvalidOperationException("A supported strand expired early.");
+        for (int i = 1; i < 24; i++) Burst();
+        Advance(3 * 60, 3000);
+        if (strands.Count != 24) throw new InvalidOperationException("Expected 24 persistent strand sets.");
+        var second = strands[1];
+        var third = strands[2];
+        Burst();
+        Advance(60, 0);
+        Burst();
+        Advance(59, 3000);
+        if (strands.Count != 26) throw new InvalidOperationException("A strand disappeared before its fade finished.");
+        Advance(1, 3000);
+        if (strands.Count != 25 || strands[0] != second) throw new InvalidOperationException("Oldest strand should fade first.");
+        Advance(60, 0);
+        if (strands.Count != 24 || strands[0] != third) throw new InvalidOperationException("Overlapping strand fades failed.");
     }
 
     private static void CheckTraining()

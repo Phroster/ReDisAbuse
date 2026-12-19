@@ -698,8 +698,7 @@ internal sealed class Factory : IGameSession
         UpdateShots();
         if (!Ended)
             foreach (var crack in Devices.Cracks) crack.Update(this);
-        for (int i = Strands.Count - 1; i >= 0; i--)
-            if (!Strands[i].Update(Devices)) Strands.RemoveAt(i);
+        GutStrand.UpdateAll(Strands, Devices, (int)Camera, (int)CameraY);
         m_view.UpdateSteam(this, (float)travel);
         if (Death != null || InTransit) return;
         foreach (var ant in Ants)
