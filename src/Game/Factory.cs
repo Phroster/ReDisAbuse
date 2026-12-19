@@ -69,7 +69,7 @@ internal sealed class Factory : IGameSession
     public SoundLoop SpeedMotor { get; }
     private readonly MusicTrack m_hum = new(Sound("factory"), 0.42f) { LoopWholeTrack = true };
     private double m_speed, m_rise;
-    private int m_jump, m_grace, m_footfall, m_antLanding, m_antShot, m_antStep;
+    private int m_jump, m_grace, m_footfall, m_antLanding, m_antStep;
     private int m_nextTurretSound;
     private AmbientSound[] m_ambience = [];
     private bool m_importing;
@@ -182,6 +182,7 @@ internal sealed class Factory : IGameSession
     {
         float variation = name switch
         {
+            "discharge" or "turretshot" => 0.03f,
             "impact" or "burst" or "blast" or "fracture" => 0.055f,
             _ when name.StartsWith("squelch", StringComparison.Ordinal) => 0.08f,
             _ when ant != null => 0.03f,
@@ -526,7 +527,7 @@ internal sealed class Factory : IGameSession
         m_melt = melt;
         m_holdDuringMelt = melt != null && Death != null;
         Tick = save?.Tick ?? 0;
-        Hit = m_footfall = m_antLanding = m_antShot = m_antStep = 0;
+        Hit = m_footfall = m_antLanding = m_antStep = 0;
         m_nextTurretSound = 0;
         m_nextSquelch = m_squelch = 0;
         m_nextSpark = m_nextFault = m_fault = 0;
@@ -950,7 +951,7 @@ internal sealed class Factory : IGameSession
             count++;
         }
         if (count == 0 || Tick < m_nextTurretSound) return;
-        Play("antshot" + (m_antShot++ % 3), 0.26f, totalX / count);
+        Play("turretshot", 0.74f, totalX / count, original: "antshot");
         m_nextTurretSound = Tick + 4;
     }
 
@@ -1001,7 +1002,7 @@ internal sealed class Factory : IGameSession
             !ClearPath(x, y, targetX, targetY)) return false;
         EnemyShots.Add(new EnemyShot(x, y, targetX, targetY));
         // Separate voices so a player shot on the same tick can't cut this one off.
-        Play("antshot" + (m_antShot++ % 3), 0.4f, x, ant);
+        Play("antshot", 0.64f, x, ant);
         return true;
     }
 

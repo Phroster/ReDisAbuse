@@ -4,7 +4,7 @@
   <a href="https://github.com/DeanTheCoder/Disabuse/releases"><img src="https://img.shields.io/badge/Releases-24292f?logo=github&amp;logoColor=white" alt="Disabuse releases"></a>
 </p>
 
-# Disabuse
+# Disabuse (Work in progress)
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
@@ -157,6 +157,7 @@ Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12
 
 - **Factory ambience** — [Construction site by newlocknew](https://freesound.org/people/newlocknew/sounds/880644/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). I slowed, filtered and crossfaded two excerpts over the turbine hum.
 - **Ant voices** — [CVLTIV8R’s alien vocal](https://freesound.org/people/CVLTIV8R/sounds/803951/) layered with Breviceps’ [attack snarl](https://freesound.org/people/Breviceps/sounds/466830/) and [dragon growls](https://freesound.org/people/Breviceps/sounds/479380/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Weapon sounds** — I layered [Kurt’s gunshots](https://opengameart.org/content/gunshots) with [Kenney’s sci-fi sounds](https://opengameart.org/content/sci-fi-sounds), [SpringySpringo’s reloads](https://opengameart.org/content/gun-reload-sounds) and [rubberduck’s sci-fi effects](https://opengameart.org/content/50-cc0-sci-fi-sfx) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Collapsing floor** — [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 I built Disabuse with some help from OpenAI Codex, often pulling in my hand-written code from my other projects to help build this new one.

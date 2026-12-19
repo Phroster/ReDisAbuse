@@ -81,19 +81,21 @@ internal sealed class Weapons
         if (Selected == PickupKind.Bullets)
         {
             game.Shots.Add(new PlasmaBolt(game));
-            game.Play("discharge", 0.52f);
+            game.Play("discharge", 0.71f);
             // Three 15 Hz ticks with ammo and five without.
             m_delay = this[Selected] > 0 ? 12 : 20;
         }
         else
         {
             game.Explosives.Add(new SpecialShot(game, Selected));
-            game.Play(Selected == PickupKind.Rockets ? "launch" : "thump", 0.75f, original: Selected switch
+            string sound = Selected switch
             {
-                PickupKind.Grenades => "throw",
+                PickupKind.Grenades => "grenade",
+                PickupKind.Rockets => "launch",
                 PickupKind.Firebombs => "firebomb",
-                _ => null
-            });
+                _ => throw new InvalidOperationException($"Unexpected launcher {Selected}.")
+            };
+            game.Play(sound, 0.5625f, original: sound == "grenade" ? "throw" : null);
             m_delay = 32;
         }
         if (this[Selected] == 0 || --m_ammo[Selected] > 0) return;

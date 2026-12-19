@@ -16,6 +16,7 @@ internal static class PlayCheck
         CheckTraining();
         CheckStrandLifetime();
         CheckAntVoices();
+        CheckWeaponSounds();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats,
             startLevel: autoPlay && levelTwo ? FactoryArt.LevelTwo : FactoryArt.Campaign);
@@ -43,8 +44,8 @@ internal static class PlayCheck
                     throw new InvalidOperationException("Unexpected squelch audio.");
                 lastSquelch = recordingTick;
             }
-            if (name is "discharge" or "thump" or "launch") shots++;
-            if (name == "thump" && game.Weapons.Selected == PickupKind.Firebombs) firebombs++;
+            if (name is "discharge" or "grenade" or "launch" or "firebomb") shots++;
+            if (name == "firebomb") firebombs++;
             cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume} {pitch}"));
         };
         var crt = new CrtMask(Factory.Width, Factory.Height, Factory.Width * 2, Factory.Height * 2,
@@ -175,6 +176,22 @@ internal static class PlayCheck
             game.Devices.Fields.Any(f => f.Active) || game.Devices.Rocks.Any(r => r.Released) ||
             game.Devices.Dimmers.Any(l => l.Triggered))
             throw new InvalidOperationException("Failed to reset the map.");
+    }
+
+    private static void CheckWeaponSounds()
+    {
+        using var game = new Factory(false, seed: 0);
+        game.Weapons.Refill();
+        var sounds = new List<string>();
+        game.SoundPlayed += (name, _, _, _) => sounds.Add(name);
+        foreach (var kind in Weapons.Slots)
+        {
+            game.Weapons.Select(kind);
+            game.Weapons.Update(game, true);
+            while (!game.Weapons.Ready) game.Weapons.Update(game, false);
+        }
+        if (!sounds.SequenceEqual(["discharge", "grenade", "launch", "firebomb"]))
+            throw new InvalidOperationException("Expected a distinct firing sound for each player weapon.");
     }
 
     private static void CheckAntVoices()

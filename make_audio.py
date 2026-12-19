@@ -131,9 +131,8 @@ def effects():
     hit += .69*steel(t, [163, 318, 746, 1961], .105) + .52*contact(t, 0, 1870, 1100, .037)
     save("impact", normalise(room(hit, .46), .90))
 
-    arc = contact(t, 0, 2380, 1060, .019) + 1.25*contact(t, .003, 165, 84, .044)
-    arc += .55*steel(t, [302, 1370, 2940], .038) + .47*contact(t, .056, 776, 305, .017)
-    save("discharge", normalise(room(arc, .52), .84))
+    # Preserve the seeded noise sequence for the effects after the old plasma shot.
+    rng.normal(size=5 * rate)
 
 
 def armour():
@@ -219,15 +218,8 @@ def ammo_pickup():
 
 
 def ant_sounds():
-    # A short electrical spit with a rough, falling resonance. Leave the low
-    # end to the player's plasma shot so both attacks read when they coincide.
-    t = np.arange(rate*3//5) / rate
-    for i, pitch in enumerate([1, .91, 1.08]):
-        snap = contact(t, 0, 3130, 1100, .016) + .7*contact(t, .009, 630, 250, .035)
-        phase = 2*np.pi*pitch*(390*t + 16*(1 - np.exp(-35*t)))
-        rasp = np.sin(phase + .48*np.sin(2.07*phase)) * (.76 + .28*band(t, 94, 45))
-        arc = (rasp + .48*band(t, 1370*pitch, 520))*(1 - np.exp(-530*t))*np.exp(-19*t)
-        save("antshot" + str(i), normalise(room(np.tanh(.68*snap + arc), .33), .88))
+    # Skip the six noise bands per retired ant shot so the remaining WAVs stay identical.
+    rng.normal(size=3 * 6 * (rate * 3 // 5))
 
     # Paired claw contacts and a little scrape, with a harder tick overhead.
     t = np.arange(rate//4) / rate
@@ -291,8 +283,8 @@ def special_shots():
     latch = contact(t, 0, 1480, 720, .018) + .44*steel(t, [248, 486, 1521], .071)
     thump = 2.3*contact(t, .007, 134, 65, .079) + .53*contact(t, .09, 780, 560, .043)
     save("thump", normalise(room(thump + latch, .42), .86))
-    gas = contact(t, .015, 480, 305, .15) + .59*contact(t, .024, 2110, 1480, .18)
-    save("launch", normalise(room(.52*latch + gas + .7*thump, .34), .85))
+    # Keep later effects reproducible after replacing the synthesised rocket launch.
+    rng.normal(size=4 * rate)
 
     t = np.arange(rate*2) / rate
     body = np.sin(2*np.pi*(52*t + 3*(1-np.exp(-21*t)))) * np.exp(-6*t)
