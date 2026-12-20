@@ -1,8 +1,8 @@
-# Disabuse with the original sounds and music
+# ReDisAbuse
 
-This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** This fork adds one thing: if you own the original *Abuse* CD, you can play with its sound effects and music.
+**Disabuse with the original sounds and music.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** This fork adds one thing: if you own the original *Abuse* CD, you can play with its sound effects and music.
 
-**[Download for Windows](https://github.com/Phroster/Disabuse-fork/releases/latest)** · Based on Disabuse 0.4
+**[Download for Windows](https://github.com/Phroster/ReDisAbuse/releases/latest)** · Based on Disabuse 0.4
 
 ## How to use it
 
