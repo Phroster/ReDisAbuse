@@ -1,4 +1,5 @@
 <p>
+  <a href="https://deanthecoder.github.io/Disabuse/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20in%20your%20browser-ff8426?style=flat" alt="Play Disabuse in your browser"></a>
   <a href="https://x.com/deanthecoder"><img src="https://img.shields.io/twitter/url/https/twitter.com/deanthecoder.svg?style=social&amp;label=Follow%20%40deanthecoder" alt="Follow @deanthecoder on X"></a>
   <a href="https://github.com/DeanTheCoder/Disabuse/stargazers"><img src="https://img.shields.io/github/stars/DeanTheCoder/Disabuse?style=social&amp;label=Star" alt="Star Disabuse on GitHub"></a>
   <a href="https://github.com/DeanTheCoder/Disabuse/releases"><img src="https://img.shields.io/badge/Releases-24292f?logo=github&amp;logoColor=white" alt="Disabuse releases"></a>
@@ -8,7 +9,7 @@
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
-I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. All three levels are playable. Level 2 introduces grenade-throwing juggernauts. In Level 3 you get to find out how long you can hold off a swarm of ants while the floor gives way beneath you.
+I'm rebuilding the shareware levels of *Abuse* in C# using the original maps and pixel art. You can [play all three levels in your browser](https://deanthecoder.github.io/Disabuse/) or download the game for Windows, Mac and Linux. Level 2 introduces grenade-throwing juggernauts. In Level 3 you get to find out how long you can hold off a swarm of ants while the floor gives way beneath you.
 
 I may have got a bit carried away with the explosions.
 
@@ -75,6 +76,8 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 ## Play Disabuse
 
 [Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Campaign guide and Level 1 secrets](GUIDE.md)
+
+**[Play in your browser](https://deanthecoder.github.io/Disabuse/)** with a keyboard and mouse or a controller. Click **Play** to enable sound. Your checkpoints and difficulty are saved in this browser on this device.
 
 **Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for ten seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
 
