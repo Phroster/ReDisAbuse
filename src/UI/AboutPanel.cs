@@ -1,5 +1,4 @@
 using DTC.Core.Gaming;
-using SkiaSharp;
 using static Disabuse.Factory;
 using static Disabuse.MenuPanel;
 
@@ -13,18 +12,7 @@ internal static class AboutPanel
     private const int BackY = Top + 174;
 
     // https://buymeacoffee.com/deanthecoder, four pixels per module including the quiet zone.
-    private static readonly PixelSurface Coffee = LoadCode();
-
-    private static PixelSurface LoadCode()
-    {
-        using var stream = typeof(AboutPanel).Assembly.GetManifestResourceStream("Disabuse.Assets.Coffee.png");
-        using var code = SKBitmap.Decode(stream);
-        var image = new PixelSurface(code.Width, code.Height);
-        for (int y = 0; y < code.Height; y++)
-        for (int x = 0; x < code.Width; x++)
-            image.Pixels[y * image.Width + x] = (int)(uint)code.GetPixel(x, y);
-        return image;
-    }
+    private static readonly PixelSurface Coffee = MenuImages.Coffee();
 
     public static bool Back(int x, int y) => x >= Left && x < Left + 112 && y >= BackY && y < BackY + 32;
 

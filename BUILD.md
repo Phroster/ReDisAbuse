@@ -10,6 +10,18 @@ dotnet run -c Release
 
 For an existing checkout, run `git submodule update --init --recursive`. [DTC.Core](https://github.com/DeanTheCoder/DTC.Core) supplies the shared game code. [DTC.Installer](https://github.com/DeanTheCoder/DTC.Installer) builds the release packages.
 
+## Play in a browser
+
+The browser build uses the .NET 10 SDK, WebAssembly and the same C# simulation and renderer as the desktop game. From the repository root, run
+
+```sh
+dotnet workload install wasm-tools
+dotnet publish Browser/Browser.csproj -c Release -o dist/browser
+python -m http.server 8080 --bind 127.0.0.1 --directory dist/browser/wwwroot
+```
+
+Open [localhost:8080](http://localhost:8080/) and click **Play** to enable sound. Checkpoints and difficulty stay in this browser for this site. The **Browser game** workflow publishes the same folder to GitHub Pages.
+
 ## Run and record
 
 Widescreen is the default. The 854×480 view shows more of the factory on either side at the same pixel scale as the original 640×480 view. To play in 4:3, run `dotnet run -c Release -- --4:3`. Add `--mute` after the argument separator for silence.

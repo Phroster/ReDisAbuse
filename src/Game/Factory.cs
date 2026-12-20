@@ -1,5 +1,4 @@
 using System.Numerics;
-using Avalonia.Input;
 using DTC.Core.Gaming;
 using static Disabuse.FactoryArt;
 
@@ -8,7 +7,7 @@ namespace Disabuse;
 /// <summary>
 /// Positions are in world pixels. The player's origin is between its feet.
 /// </summary>
-internal sealed class Factory : IGameSession, IGamepadAim
+internal sealed partial class Factory
 {
     public const int StandardWidth = 640, Height = 480;
     // The window, CRT and lighting buffers share one size for the life of the process.
@@ -265,6 +264,7 @@ internal sealed class Factory : IGameSession, IGamepadAim
     {
         Difficulty = m_preferred = m_title.Menu.Selected;
         DifficultySettings.Write(m_savePath, Difficulty);
+        Persist("difficulty.txt");
         Restart(level: m_title.Menu.Training ? TrainingCourse.Map : Campaign);
     }
 
@@ -580,11 +580,14 @@ internal sealed class Factory : IGameSession, IGamepadAim
         ? Path.Combine(Path.GetDirectoryName(m_savePath) ?? "", $"level{map.Number:00}.sav")
         : m_savePath;
 
+    partial void Persist(string file);
+
     private void Save(MapObject station)
     {
         try
         {
             Checkpoint.Write(SavePath(Level), this, station);
+            Persist(Path.GetFileName(SavePath(Level)));
             CanRestore = true;
             Message("SAVED");
             Play("saved", 0.7f, station.X);

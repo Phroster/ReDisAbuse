@@ -1,6 +1,4 @@
-using System.Runtime.InteropServices;
 using DTC.Core.Gaming;
-using SkiaSharp;
 using static Disabuse.Factory;
 
 namespace Disabuse;
@@ -24,27 +22,7 @@ internal sealed class TitleScreen
     public TitleScreen(Difficulty selection)
     {
         Menu = new StartMenu(selection);
-        using var stream = typeof(TitleScreen).Assembly.GetManifestResourceStream("Disabuse.Title.png");
-        using var art = SKBitmap.Decode(stream);
-        using var bitmap = new SKBitmap(Width, Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Black);
-        m_offset = (Height - (int)Math.Round(art.Height * m_scale)) / 2;
-        canvas.Translate(0, m_offset);
-        canvas.Scale(m_scale);
-        using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
-        canvas.DrawBitmap(art, 0, 0, paint);
-        paint.Color = new SKColor(197, 207, 214);
-        paint.TextSize = 25;
-        const string caption = "YOU WERE NEVER IN CONTROL.";
-        const float tracking = 6;
-        float x = 484 - (paint.MeasureText(caption) + (caption.Length - 1) * tracking) / 2;
-        foreach (char c in caption)
-        {
-            canvas.DrawText(c.ToString(), x, 550, paint);
-            x += paint.MeasureText(c.ToString()) + tracking;
-        }
-        Marshal.Copy(bitmap.GetPixels(), m_background, 0, m_background.Length);
+        m_offset = MenuImages.Title(m_background, m_scale);
 
         m_left = (int)(46 * m_scale);
         m_right = (int)(344 * m_scale);

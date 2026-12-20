@@ -2,7 +2,7 @@
   <Import Project="Local.props" Condition="Exists('Local.props') and !Exists('DTC.Core/DTC.Core.Gaming/DTC.Core.Gaming.csproj')" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <DefaultItemExcludes>$(DefaultItemExcludes);DTC.Core/**;Installer/**;dist/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);DTC.Core/**;Installer/**;dist/**;Browser/**</DefaultItemExcludes>
     <ApplicationIcon>Assets/Disabuse.ico</ApplicationIcon>
     <Version>0.1</Version>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>

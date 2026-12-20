@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Disabuse · DeanTheCoder</title>
+  <link rel="icon" href="./Disabuse.ico">
+  <style>
+    *{box-sizing:border-box}
+    body{background:#050609;color:#eee;margin:0;display:grid;place-items:center;height:100dvh;overflow:hidden}
+    main{position:relative;width:min(100vw,100dvh * 854 / 480);aspect-ratio:854/480;container-type:inline-size}
+    canvas,section{width:100%;height:100%;position:absolute;inset:0}
+    canvas{cursor:none;touch-action:none;outline:none}
+    main.crt::after{position:absolute;inset:0;content:"";pointer-events:none;
+      background:linear-gradient(#fff1,transparent 45%,#0003);background-size:100% calc(100% / 240);mix-blend-mode:overlay}
+    section{background:#090b0e url(Title.png) center/cover;z-index:1}
+    button{cursor:pointer;font:bold 1.6cqw monospace;letter-spacing:.16em;padding:1.1cqw 2cqw;
+      border:1px solid #ffbe76;color:#160e07;background:#ff902c;clip-path:polygon(0 0,100% 0,100% 75%,94% 100%,0 100%);
+      box-shadow:inset 0 -3px #ac4d15}
+    button:hover,button:focus-visible{background:#ffbd67;outline:none}
+    button:disabled{background:#312821;color:#ffc477;cursor:wait}
+    footer{position:absolute;top:57%;left:3.2%;font:1.08cqw/1.7 monospace;
+      letter-spacing:.04em;color:#c4ced3;text-shadow:0 1px 3px black}
+    p{margin:1.1cqw 0;max-width:46cqw}
+    #warning{position:absolute;bottom:3%;left:3%;background:#150e0aeb;color:#ffbf7d;font:1.3cqw monospace;z-index:2}
+    @media(max-height:550px){main.crt::after{display:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <canvas width="854" height="480" tabindex="0" aria-label="Disabuse game"></canvas>
+    <section>
+      <footer>
+        <button disabled>LOADING…</button>
+        <p>WASD / Arrows to move · Mouse to aim and fire<br>P to pause · Alt + Enter for fullscreen · F2 for scanlines</p>
+      </footer>
+    </section>
+    <output id="warning"></output>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

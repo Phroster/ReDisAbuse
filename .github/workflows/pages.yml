@@ -1,0 +1,50 @@
+name: Browser game
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'Browser/**'
+      - 'src/**'
+      - 'DTC.Core'
+      - 'Assets/**'
+      - 'Sounds/**'
+      - 'Factory.art.gz'
+      - 'Title.png'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init DTC.Core
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install wasm-tools --skip-manifest-update
+      - run: dotnet publish Browser/Browser.csproj -c Release -o dist/browser
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/browser/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

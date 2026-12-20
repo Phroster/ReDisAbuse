@@ -105,7 +105,7 @@ internal static class FactoryArt
             else
                 images.Add(name, new Sprite(reader, palette));
         }
-        var levels = System.Text.Json.JsonSerializer.Deserialize<LevelMap[]>(data);
+        var levels = System.Text.Json.JsonSerializer.Deserialize(data, LevelJson.Default.LevelMapArray);
         (Campaign, LevelTwo, LevelThree) = (levels[0], levels[1], levels[2]);
         for (int i = 0; i < levels.Length; i++)
         {
