@@ -5,7 +5,7 @@
   <a href="https://github.com/DeanTheCoder/Disabuse/releases"><img src="https://img.shields.io/badge/Releases-24292f?logo=github&amp;logoColor=white" alt="Disabuse releases"></a>
 </p>
 
-# Disabuse (Work in progress)
+# Disabuse
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
