@@ -28,6 +28,7 @@ internal sealed partial class Factory
     private readonly HashSet<Key> m_codeKeys = [];
     private readonly int? m_fixedSeed;
     private readonly string m_savePath;
+    private byte[] m_trainingSave;
     private int m_nextSquelch, m_squelch;
     private Random m_goreRandom, m_soundRandom;
     private int m_nextAntCall, m_nextAntDeath, m_blueCallUntil;
@@ -531,6 +532,7 @@ internal sealed partial class Factory
         // Starting a fresh run keeps the file for F9 without automatically
         // jumping into a previous run on the first death.
         CanRestore = save != null;
+        if (save == null) m_trainingSave = null;
         Revival = null;
         HasSpeed = save?.HasSpeed ?? false;
         Devices = save?.Devices ?? new MapDevices(AntRandom, m_fireMode, m_cheats.Speed);
@@ -586,8 +588,14 @@ internal sealed partial class Factory
     {
         try
         {
-            Checkpoint.Write(SavePath(Level), this, station);
-            Persist(Path.GetFileName(SavePath(Level)));
+            var bytes = Checkpoint.Capture(this, station);
+            if (Training) m_trainingSave = bytes;
+            else
+            {
+                string path = SavePath(Level);
+                Checkpoint.Write(path, bytes);
+                Persist(Path.GetFileName(path));
+            }
             CanRestore = true;
             Message("SAVED");
             Play("saved", 0.7f, station.X);
@@ -612,7 +620,8 @@ internal sealed partial class Factory
 
     private Checkpoint ReadCheckpoint(LevelMap map)
     {
-        if (!File.Exists(SavePath(map)))
+        bool training = map == TrainingCourse.Map;
+        if (training ? m_trainingSave == null : !File.Exists(SavePath(map)))
         {
             CanRestore = false;
             Message("NO SAVE");
@@ -622,7 +631,7 @@ internal sealed partial class Factory
         {
             // Checkpoint device and actor IDs are local to their own map.
             using var scope = new MapScope(map);
-            return Checkpoint.Read(SavePath(map), m_fireMode);
+            return Checkpoint.Read(training ? m_trainingSave : File.ReadAllBytes(SavePath(map)), m_fireMode);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -778,7 +787,7 @@ internal sealed partial class Factory
         Dust.RemoveAll(m_dustExpired);
         Smoke.RemoveAll(m_smokeExpired);
         bool use = m_useRequested && Death == null && !InTransit;
-        var station = use && !AutoPlaying && !Training && Grounded && m_savePath != null ? Devices.StationAt(X, Y) : null;
+        var station = use && !AutoPlaying && Grounded && (Training || m_savePath != null) ? Devices.StationAt(X, Y) : null;
         m_useRequested = false;
         if (Devices.Update(Tick, X, Y, use, Ants)) Play("relay", 0.73f);
         Devices.Terrain.Update(this);

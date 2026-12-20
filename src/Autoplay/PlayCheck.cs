@@ -392,7 +392,30 @@ internal static class PlayCheck
         RunTo(875);
         Tap(Key.Down);
         Wait(24);
-        RunTo(1320);
+        RunTo(1230);
+        game.SetKey(Key.Up, true);
+        Wait(50);
+        game.SetKey(Key.Up, false);
+        if (!game.Grounded || game.Y != 214) throw new InvalidOperationException("Training ladder blocked.");
+        RunTo(1530);
+        foreach (var key in new[] { Key.Down, Key.Up, Key.Down })
+        {
+            Tap(key);
+            Wait(35);
+            if (game.Devices.LiftUnder(game.X, game.Y) is not { } lift || lift.AtBottom != (key == Key.Down))
+                throw new InvalidOperationException("Training lift lost its rider.");
+        }
+        RunTo(1710);
+        Tap(Key.Down);
+        Wait(5);
+        if (!game.CanRestore || game.StationMessage != "SAVED")
+            throw new InvalidOperationException("Training scanner did not save.");
+        RunTo(1900);
+        game.HurtPlayer(200);
+        Wait(330);
+        if (!game.Training || !game.CanRestore || game.X != 1710 || game.Health != Factory.MaxHealth || game.Ammo != 0)
+            throw new InvalidOperationException("Training checkpoint did not restore the player and pickups.");
+        RunTo(2040);
         int ammo = game.Ammo;
         game.Pointer(Factory.Width / 2 + 200, 304, true, false, true);
         Wait(95);
@@ -401,11 +424,11 @@ internal static class PlayCheck
         if (game.Strands.Count != 1 || !game.Ants.Any(a => a.Remains != null))
             throw new InvalidOperationException("The first training ant should leave hanging guts.");
         game.CopyFrame(pixels);
-        RunTo(1990);
+        RunTo(2710);
         Tap(Key.Down);
         Wait(100);
         if (game.Transfers != 1) throw new InvalidOperationException("Training portal failed.");
-        RunTo(2680);
+        RunTo(3400);
         if (game.Rockets == 0) throw new InvalidOperationException("Training rockets missing.");
         game.SetGamepadKey(Key.LeftCtrl, true);
         Wait(100);
@@ -413,7 +436,7 @@ internal static class PlayCheck
         if (game.Rockets != 0) throw new InvalidOperationException("Sustained controller fire failed.");
         if (game.Strands.Count < 2 || game.Strands.Count != game.Ants.Count(a => a.Remains != null))
             throw new InvalidOperationException("Expected hanging guts from every training kill.");
-        RunTo(3410);
+        RunTo(4130);
         if (!game.HasSpeed || game.SpeedActive) throw new InvalidOperationException("Training speed pickup failed.");
 
         (int Ticks, double Height) Jump()

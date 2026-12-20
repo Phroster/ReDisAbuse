@@ -12,9 +12,13 @@ Leave the title alone for ten seconds to watch the live demo play all three leve
 
 ## Training
 
-Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Collect the lightning bolt and double-tap **Right** or **D**, holding the second press to sprint down the final corridor. Press Down at the exit to return to the menu with **Start Game** selected.
+Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Stop at the ladder and hold **Up** or **W** to climb. Walk right onto the lift and press **Down** to descend. Press **Up** at the bottom to ride back.
 
-Training uses your chosen difficulty. Death or R restarts the course, and Esc asks if you want to return to the title. Training leaves the campaign checkpoint alone and ignores F9.
+Press **Down** at the hand scanner before the firing range. Two beeps and **SAVED** confirm the checkpoint. If you die, you restart at the scanner, or at the beginning if you skipped it. This save lasts only for this training run. Training leaves your campaign saves alone and ignores F9.
+
+Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Collect the lightning bolt and double-tap **Right** or **D**, holding the second press to sprint down the final corridor. Press Down at the exit to return to the menu with **Start Game** selected.
+
+Training uses your chosen difficulty. **R** restarts the course and clears the training checkpoint. **Esc** asks if you want to return to the title.
 
 ## Starting the campaign
 

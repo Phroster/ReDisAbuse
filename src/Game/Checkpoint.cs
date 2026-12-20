@@ -49,9 +49,8 @@ internal sealed class Checkpoint
         for (int i = 0; i < count; i++) Ants.Add(Ant.Load(reader, Random, i));
     }
 
-    public static Checkpoint Read(string path, FloorFireMode mode)
+    public static Checkpoint Read(byte[] bytes, FloorFireMode mode)
     {
-        byte[] bytes = File.ReadAllBytes(path);
         int length = bytes.Length - SHA256.HashSizeInBytes;
         if (length <= 0 || !SHA256.HashData(bytes.AsSpan(0, length)).AsSpan().SequenceEqual(bytes.AsSpan(length)))
             throw new InvalidDataException();
@@ -61,7 +60,7 @@ internal sealed class Checkpoint
         return checkpoint;
     }
 
-    public static void Write(string path, Factory game, MapObject station)
+    public static byte[] Capture(Factory game, MapObject station)
     {
         using var data = new MemoryStream();
         using var writer = new BinaryWriter(data);
@@ -80,13 +79,17 @@ internal sealed class Checkpoint
         writer.Write(game.Ants.Count);
         foreach (var ant in game.Ants) ant.Save(writer);
         writer.Write(SHA256.HashData(data.GetBuffer().AsSpan(0, (int)data.Length)));
+        return data.ToArray();
+    }
 
+    public static void Write(string path, byte[] bytes)
+    {
         string folder = Path.GetDirectoryName(Path.GetFullPath(path));
         Directory.CreateDirectory(folder);
         string temp = Path.Combine(folder, Path.GetRandomFileName());
         try
         {
-            File.WriteAllBytes(temp, data.ToArray());
+            File.WriteAllBytes(temp, bytes);
             File.Move(temp, path, overwrite: true);
         }
         finally

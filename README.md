@@ -81,7 +81,7 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 **Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for ten seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
 
-**Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal. Grab the lightning bolt after the rocket range and try sprinting to the exit. Your campaign checkpoint stays intact.
+**Training** is a short, original practice course. Jump the barrier, open the shutter, climb the ladder and ride the lift down. Save at the hand scanner before taking on the ants. Try the portal and rocket range, then grab the lightning bolt and sprint to the exit. Your training checkpoint lasts for one run and leaves your campaign saves intact.
 
 Easy halves incoming damage and gives breakable walls a brief glint. Normal keeps the original balance. On Hard you take 50% more damage and enemies fire more often. The game remembers your last choice.
 
