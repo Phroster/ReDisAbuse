@@ -42,8 +42,9 @@ internal sealed class PlayerDeath
         Launch('a', 24, -3.6f, -4.1f);
         if (kind != DeathKind.Electrical) Launch('h', 43, -0.45f, -6.1f);
 
-        game.Play("fracture", 0.88f);
-        game.Play(kind == DeathKind.Fire ? "flare" : "short", kind == DeathKind.Normal ? 0.34f : 0.83f);
+        game.Play("playerdeath", 0.85f);
+        if (kind != DeathKind.Normal)
+            game.Play(kind == DeathKind.Fire ? "flare" : "short", 0.55f);
         game.Sparks.Add(new SparkBurst(m_x, m_y, game.Tick, organic: kind == DeathKind.Normal,
             electrical: kind is DeathKind.Electrical or DeathKind.Disintegration));
     }
@@ -64,7 +65,7 @@ internal sealed class PlayerDeath
             if (speed > 1.5f)
             {
                 float gain = piece.Fragment ? 0.044f : 0.085f;
-                game.Play("clatter" + m_clatter++ % 3, Math.Min(0.67f, speed * gain), piece.X);
+                game.Play("armour" + m_clatter++ % 3, Math.Min(0.67f, speed * gain) * 0.43f, piece.X);
                 if (!piece.Fragment && m_kind != DeathKind.Disintegration)
                 {
                     if (speed > 4) game.Sparks.Add(new SparkBurst(piece.X, piece.Y - 2, game.Tick, -Vector2.UnitY, organic: true));
