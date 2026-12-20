@@ -15,8 +15,10 @@ For an existing checkout, run `git submodule update --init --recursive`. [DTC.Co
 The browser build uses the .NET 10 SDK, WebAssembly and the same C# simulation and renderer as the desktop game. From the repository root, run
 
 ```sh
+cd Browser
 dotnet workload install wasm-tools
-dotnet publish Browser/Browser.csproj -c Release -o dist/browser
+dotnet publish -c Release -o ../dist/browser
+cd ..
 python -m http.server 8080 --bind 127.0.0.1 --directory dist/browser/wwwroot
 ```
 
