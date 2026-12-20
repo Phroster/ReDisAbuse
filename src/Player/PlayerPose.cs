@@ -67,18 +67,32 @@ internal readonly struct PlayerPose
         Crosshair = game.PointerTarget ?? (Math.Clamp(px + game.Facing * 100, 8, Width - 9),
             Math.Clamp(py, 8, Height - 9));
         int dx = (Crosshair.X - px) * game.Facing, dy = py - Crosshair.Y;
-        int sector = (int)Math.Round(Math.Atan2(dy, dx) * tops.Length / Math.Tau);
+        var stick = game.StickAim;
+        double angle = stick == Vector2.Zero ? Math.Atan2(dy, dx) : Math.Atan2(-stick.Y, stick.X * game.Facing);
+        int sector = (int)Math.Round(angle * tops.Length / Math.Tau);
         int index = (sector + tops.Length) % tops.Length;
         Torso = tops[index];
         Tip = new Vector2(x + game.Facing * Tips[index].X, y + Tips[index].Y);
+        if (stick != Vector2.Zero)
+        {
+            // Keep the sight independent of the animated muzzle and the 15-degree sprite steps.
+            float reach = 180;
+            if (stick.X != 0) reach = Math.Min(reach, ((stick.X > 0 ? Width - 9 : 8) - px) / stick.X);
+            if (stick.Y != 0) reach = Math.Min(reach, ((stick.Y > 0 ? Height - 9 : 8) - py) / stick.Y);
+            var target = new Vector2(px, py) + stick * Math.Max(0, reach);
+            Crosshair = (Math.Clamp((int)MathF.Round(target.X), 8, Width - 9),
+                Math.Clamp((int)MathF.Round(target.Y), 8, Height - 9));
+        }
     }
 
     public Vector2 AimDirection(Factory game)
     {
         var forward = new Vector2(game.Facing, 0);
-        if (game.PointerTarget is not { } aim) return forward;
-        var target = new Vector2(aim.X + (int)game.Camera, aim.Y + (int)game.CameraY);
+        if (game.PointerTarget == null && game.StickAim == Vector2.Zero) return forward;
+        var target = new Vector2(Crosshair.X + (int)game.Camera, Crosshair.Y + (int)game.CameraY);
         var offset = target - Tip;
+        // At the very edge the sight may be right on top of the gun.
+        if (game.StickAim != Vector2.Zero && Vector2.Dot(offset, game.StickAim) < 20) return game.StickAim;
         // A cursor inside the figure must never send a shot back through it.
         if (Vector2.Dot(offset, Tip - Pivot) <= 0) offset = target - Pivot;
         return offset.LengthSquared() > 0 ? Vector2.Normalize(offset) : forward;

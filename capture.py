@@ -11,7 +11,9 @@ root = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
 parser.add_argument("--4:3", dest="standard", action="store_true", help="Use the original 4:3 view")
-parser.add_argument("--level2", action="store_true", help="Start the recording in Level 2 with a fresh loadout")
+levels = parser.add_mutually_exclusive_group()
+levels.add_argument("--level3", action="store_true", help="Start the recording in Level 3 with a fresh loadout")
+levels.add_argument("--level2", action="store_true", help="Start the recording in Level 2 with a fresh loadout")
 args = parser.parse_args()
 ffmpeg = shutil.which("ffmpeg")
 if not ffmpeg:
@@ -26,6 +28,8 @@ def sound(name, channels=1):
 with tempfile.TemporaryDirectory() as temp:
     video = Path(temp) / "run.mp4"
     options = ["--4:3"] if args.standard else []
+    if args.level3:
+        options.append("--level3")
     if args.level2:
         options.append("--level2")
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=root, check=True)
@@ -46,7 +50,7 @@ with tempfile.TemporaryDirectory() as temp:
     bed = sound("factory", 2).reshape(-1, 2)
     mix = np.resize(bed, (count, 2)) * 0.42
     mix[:8400] *= np.linspace(0, 1, 8400)[:, None]
-    loops = {name: sound(name) for name in ("field", "breath", "speed", "fan")}
+    loops = {name: sound(name) for name in ("field", "breath", "speed", "fan", "cleaner")}
     positions = {}
     for cue in video.with_suffix(".mp4.cues").read_text().splitlines():
         tick, name, pan, gain, *pitch = cue.split()

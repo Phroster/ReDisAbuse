@@ -25,6 +25,7 @@ internal sealed class Turret
     public int TargetX { get; }
     public int TargetY { get; }
     public int Health { get; private set; }
+    public TurretWreck Wreck { get; private set; }
     public bool Active => Health > 0 && m_open > 0;
     private bool Orange => m_mount.Variant == 1;
     public Sprite Image
@@ -66,11 +67,16 @@ internal sealed class Turret
         m_angle = reader.ReadInt32();
         m_timer = reader.ReadInt32();
         m_forward = reader.ReadBoolean();
+        Wreck = Health == 0 ? new TurretWreck(this, -1, out _) : null;
     }
 
     public EnemyShot Update(Factory game)
     {
-        if (Health <= 0) return null;
+        if (Health <= 0)
+        {
+            Wreck?.Update(game);
+            return null;
+        }
         bool enabled = game.Devices.Enabled(Trigger) && Math.Abs(game.X - X) < 900 &&
                        Math.Abs(game.Y - m_mount.Y) < 800;
         if (m_timer > 0 && --m_timer > 0) return null;
@@ -105,6 +111,16 @@ internal sealed class Turret
         int y = Y - (int)MathF.Round(MathF.Sin(barrel) * 24);
         float radians = m_angle * MathF.PI / 180;
         var direction = new Vector2(MathF.Cos(radians), -MathF.Sin(radians));
+        // Keep sweeping, but suppress shots buried in the jamb or facing
+        // straight into it. A distant wall still gets the normal impact.
+        if (Map.Solid(x, y) || game.Devices.StopsShot(x, y))
+        {
+            // A rounded barrel tip can sit one pixel inside a sloping tile.
+            x += Math.Sign(direction.X);
+            y += Math.Sign(direction.Y);
+            if (Map.Solid(x, y) || game.Devices.StopsShot(x, y)) return null;
+        }
+        if (!game.ClearPath(x, y, x + (int)(direction.X * 16), y + (int)(direction.Y * 16))) return null;
         return new EnemyShot(x, y, direction, Orange);
     }
 
@@ -152,6 +168,8 @@ internal sealed class Turret
         game.Fires.Add(fire);
         game.ShakeCocoons(X, Y, 0.7f);
         game.Sparks.Add(new SparkBurst(X, Y, game.Tick));
-        game.Play("burst", 0.58f, X);
+        Wreck = new TurretWreck(this, game.Tick, out var casing);
+        WallDebris.Shatter(game, this, casing);
+        game.Play("blast", 0.85f, X);
     }
 }

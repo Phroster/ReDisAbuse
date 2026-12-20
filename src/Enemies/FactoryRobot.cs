@@ -18,6 +18,7 @@ internal sealed class FactoryRobot(MapObject source)
     private int m_direction = source.Direction;
     private int m_age, m_throw, m_dead, m_fall;
     private bool m_grounded;
+    private bool m_driving;
     public int X { get; private set; } = source.X;
     public int Y { get; private set; } = source.Y;
     public int Health { get; private set; } = source.Health;
@@ -38,8 +39,20 @@ internal sealed class FactoryRobot(MapObject source)
     private bool Awake(MapDevices devices) =>
         source.Links.Length == 0 || (!IsCleaner && Health < source.Health) || devices.Enabled(Map.Linked(source));
 
+    public (float Volume, float Pan, float Pitch) EngineAt(Factory game)
+    {
+        if (!IsCleaner || !Active || m_age == 0) return default;
+        double dx = BodyX - game.X, dy = (CentreY - game.Y + 30) * 2;
+        float gain = 1 - (float)(dx * dx + dy * dy) / (560 * 560);
+        if (gain <= 0) return default;
+        if (!game.ClearPath(BodyX, CentreY, (int)game.X, (int)game.Y - 30)) gain *= 0.35f;
+        float pan = (float)Math.Clamp((BodyX - game.Camera) / Factory.Width, 0.1, 0.9);
+        return (gain * (m_driving ? 0.21f : 0.13f), pan, m_driving ? 1f : 0.74f);
+    }
+
     public void Update(Factory game)
     {
+        m_driving = false;
         if (Health <= 0)
         {
             if (m_dead < Death.Length * 4) m_dead++;
@@ -105,7 +118,10 @@ internal sealed class FactoryRobot(MapObject source)
                            !Map.Fits((int)game.X + m_direction * 5, (int)game.Y);
             if (!blocked && !Map.Solid(nose, Y - 26) && !game.Devices.StopsShot(nose, Y - 26) &&
                 (IsCleaner || Map.Solid(next, Y + 6)))
+            {
+                m_driving = next != X;
                 X = next;
+            }
         }
         if (!IsCleaner && m_age >= (source.Frame == 0 ? Walk.Length : source.Variant) * 4)
             m_throw = 1;
@@ -189,7 +205,11 @@ internal sealed class FactoryRobot(MapObject source)
         // Centre the wide cleaner on its silhouette rather than its off-centre pivot.
         bool arriving = m_hidden && m_age < TransportBeam.RobotTicks;
         int? alpha = arriving ? m_age * 255 / TransportBeam.RobotTicks : null;
-        var frame = lighting.AddFigure(BodyX, Y, 40, m_grounded, Factory.BootInset, alpha);
+        // Sleeping mechs have not run their first gravity step. The map
+        // marker can sit two pixels above the tread's collision outline.
+        bool onDeck = m_grounded || m_age == 0 && Map.Solid(X, Y + 2);
+        var frame = lighting.AddFigure(BodyX, Y, 40, onDeck, Factory.BootInset, alpha, image.Width / 2,
+            shadeArmour: !IsCleaner);
         image.Draw(frame, ActorLighting.Centre - image.Width / 2, ActorLighting.Feet - image.Height, m_direction < 0);
         if (arriving)
             lighting.AddBeam(new TransportBeam(image, BodyX - image.Width / 2, Top, m_direction < 0,

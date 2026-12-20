@@ -1,18 +1,18 @@
 using System.Numerics;
-using static Disabuse.LevelTwoRoute.Action;
+using static Disabuse.FactoryRoute.Action;
 
 namespace Disabuse;
 
 /// <summary>
-/// Follow the landings in the second factory. Y is boot height, so a moving
+/// Follow the landings in the later factories. Y is boot height, so a moving
 /// lift or a fall through a hatch can't be mistaken for arrival on a floor.
 /// </summary>
-internal sealed class LevelTwoRoute
+internal sealed class FactoryRoute(LevelMap level)
 {
     private const int LookTicks = 34;
-    internal enum Action { Walk, Look, Activate, Climb, Leap, JumpSwitch, Break }
+    internal enum Action { Walk, Look, Activate, Climb, Leap, JumpSwitch, Break, Rise, Cross, LavaPad, Drop, Ride, Cache }
 
-    private static readonly (int X, int Y, Action Action)[] Route =
+    private static readonly (int X, int Y, Action Action)[] Second =
     [
         // Unbolt the twin shutters upstairs before taking the long lift.
         (86, 1414, Look), (86, 1174, Climb), (500, 1174, Walk), (868, 1144, Leap),
@@ -58,8 +58,49 @@ internal sealed class LevelTwoRoute
         (210, 2494, Walk), (86, 1744, Climb), (210, 1744, Activate)
     ];
 
+    private static readonly (int X, int Y, Action Action)[] Third =
+    [
+        // The lower switch unlocks the lift above the starting shaft.
+        (1432, 244, Look), (1920, 1084, Look), (2350, 1084, Walk), (1710, 1084, Activate),
+        (1710, 1354, Walk), (2332, 1354, Activate), (1710, 1354, Activate),
+        (1710, 1084, Walk), (1930, 1084, Walk), (1830, 964, Leap), (1830, 964, Activate),
+        (1830, 784, Walk), (1845, 784, Walk), (2000, 784, Leap), (2310, 784, Walk),
+        (1995, 784, Walk), (1840, 784, Leap), (1648, 784, Walk), (1648, 604, Climb),
+        (810, 604, Activate), (810, 694, Walk), (585, 784, Walk),
+        (1158, 784, Activate),
+
+        // Steer left as the hatch drops us past the cache. Shoot both
+        // cracked panels before entering, then return to the same shaft.
+        (626, 1093, Cache), (135, 1294, Look), (270, 1204, Leap), (387, 1096, Leap), (930, 2014, Look),
+
+        // Jump straight up the narrow gap before steering onto the ledge.
+        (1462, 2014, Walk), (1410, 1924, Rise), (1550, 1864, Leap),
+        (2004, 1864, Activate), (1460, 2014, Drop), (82, 2014, Walk), (400, 2014, Walk),
+        (320, 1924, Leap), (245, 1864, Leap), (90, 1864, Activate),
+        (90, 1714, Walk), (346, 1714, Walk), (390, 1624, Leap), (490, 1550, Leap),
+        (930, 1414, Walk), (1380, 1624, Activate),
+
+        // Hit the high switch over the ramp, then double back below the jet.
+        (3570, 1624, Drop), (3570, 1534, Leap), (3570, 1534, Activate),
+        (3946, 1196, JumpSwitch), (3430, 1624, Drop),
+        (4060, 1624, Walk), (4200, 1525, Leap),
+        (4540, 1414, Walk), (4690, 1414, Cross), (4780, 1414, Walk),
+        (4930, 1414, Cross), (5020, 1414, Walk), (5170, 1414, Cross),
+        (5260, 1414, Walk), (5410, 1414, Cross), (5580, 1414, LavaPad),
+
+        // Open the twin doors. The switch beyond them starts a timed ambush
+        // and eventually drops the floor onto the pad in the return shaft.
+        (4110, 484, Activate), (4110, 904, Walk), (3818, 904, Activate),
+        (3620, 904, Walk), (3550, 814, Leap), (3440, 724, Leap),
+        (3150, 994, Walk), (3150, 994, Ride), (3150, 394, Walk),
+        (2690, 424, Activate), (2440, 350, Drop), (2940, 424, Drop), (2940, 506, Drop), (2878, 506, Activate),
+        (3240, 2494, Look), (3830, 2494, Walk), (5250, 2584, Drop), (5010, 2584, Activate)
+    ];
+
+    private readonly (int X, int Y, Action Action)[] m_route = level == FactoryArt.LevelThree ? Third : Second;
     private int m_goal, m_fightSince, m_lastThreat, m_holdUntil, m_lastTransfer;
     private bool m_jumped;
+    public bool CanDetour => m_route[m_goal].Action is Action.Walk or Action.Look or Action.Activate;
     public int Move { get; private set; }
     public int Vertical { get; private set; }
     public bool Use { get; private set; }
@@ -69,7 +110,13 @@ internal sealed class LevelTwoRoute
 
     public void Update(Factory game, bool fighting, bool blueAnt)
     {
-        var (x, y, action) = Route[m_goal];
+        var (x, y, action) = m_route[m_goal];
+        if (action == Action.LavaPad)
+        {
+            // Both pads lead up from the lava chamber, even if we missed a jump.
+            if (game.Y > y + 200) y = 1744;
+            action = Action.Activate;
+        }
         double dx = x - game.X, dy = y - game.Y;
         Move = Math.Abs(dx) < 10 ? 0 : Math.Sign(dx);
         Vertical = 0;
@@ -99,8 +146,15 @@ internal sealed class LevelTwoRoute
 
         bool atHeight = Math.Abs(dy) < 12;
         bool arrived = Move == 0 && atHeight && game.Grounded;
-        if (action is Action.Leap or Action.JumpSwitch)
+        if (action == Action.Rise && game.Y > y) Move = 0;
+        if (action is Action.Leap or Action.JumpSwitch or Action.Rise or Action.Cross)
         {
+            if (action == Action.Cross && game.Y > y + 100)
+            {
+                m_goal = Array.FindIndex(m_route, m_goal, goal => goal.Action == Action.LavaPad);
+                m_jumped = false;
+                return;
+            }
             if (!m_jumped || !atHeight)
             {
                 Jump = game.Grounded;
@@ -109,16 +163,28 @@ internal sealed class LevelTwoRoute
             }
             if (action == Action.JumpSwitch && Move == 0) arrived = true;
         }
+        if (action == Action.Cache && arrived)
+        {
+            foreach (var panel in game.Devices.Terrain.Sections)
+            {
+                if (panel.Broken || panel.Trigger != null || panel.CentreX is < 400 or > 540 ||
+                    panel.CentreY is < 910 or > 1030) continue;
+                Block = new Vector2(panel.CentreX, panel.CentreY);
+                return;
+            }
+        }
         if (action == Action.Break && game.Y < 1900)
             Block = new Vector2((int)game.X - 110, (int)game.Y - 29);
 
+        if (arrived && action == Action.Ride && game.Devices.LiftUnder(game.X, game.Y) is not { DeltaY: 0 }) return;
+        if (arrived && action == Action.Activate && game.Devices.LiftUnder(game.X, game.Y) is { DeltaY: not 0 }) return;
         if (arrived)
         {
-            Use = action is Action.Activate or Action.JumpSwitch;
+            Use = action is Action.Activate or Action.JumpSwitch or Action.Ride;
             if (action == Action.Look) m_holdUntil = game.Tick + LookTicks;
             else if (action is Action.Leap or Action.JumpSwitch) m_holdUntil = game.Tick + 10;
             else if (Use && game.Devices.LiftUnder(game.X, game.Y) == null) m_holdUntil = game.Tick + 12;
-            if (m_goal < Route.Length - 1) m_goal++;
+            if (m_goal < m_route.Length - 1) m_goal++;
             m_jumped = false;
             m_fightSince = 0;
             return;

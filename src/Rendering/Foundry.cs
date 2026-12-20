@@ -66,11 +66,10 @@ internal sealed class Foundry
         DrawDust(frame, game.Tick, game.Camera, game.CameraY);
         foreach (var gun in game.Devices.Turrets)
         {
-            if (gun.Health <= 0) continue;
-            var sprite = gun.Image;
-            int left = gun.X - sprite.Anchor, top = gun.Y - sprite.Height / 2;
-            m_occlusion.AddFixture(sprite, left, top);
-            sprite.Draw(frame, left - x, top - y);
+            if (gun.Wreck?.Socket is not { } socket) continue;
+            int left = gun.X - socket.Anchor, top = gun.Y - socket.Height / 2;
+            m_occlusion.AddFixture(socket, left, top);
+            socket.Draw(frame, left - x, top - y);
         }
         foreach (var original in Map.Objects)
         {
@@ -84,7 +83,7 @@ internal sealed class Foundry
                 "SWITCH_DOOR" => m_gate[5 - game.Devices.Frame(obj)],
                 "TP_DOOR" => m_portal[game.Devices.Frame(obj)],
                 "SPRING" => Get(game.Devices.Frame(obj) > 0 ? "spri1" : "spri4"),
-                "PUSHER" => m_push[game.Tick / 4 % m_push.Length],
+                "PUSHER" => m_push[game.Devices.Blowing(obj) ? game.Tick / 4 % m_push.Length : 0],
                 "LAVA" => m_lava[game.Tick / 4 % m_lava.Length],
                 "INDICATOR" => Get(game.Devices.Enabled(Map.Linked(obj)) ? "indicator1" : "indicator0"),
                 "STEP" when game.Devices.Enabled(Map.Linked(obj)) => Get("step"),

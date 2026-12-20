@@ -77,7 +77,8 @@ internal sealed class Pickup
             if (m_item.Links.Length != 0)
             {
                 var trigger = Map.Linked(m_item);
-                if (!trigger.Senses(game.X, game.Y) && !game.Devices.Terrain.Triggered(trigger)) return;
+                if (!game.Devices.Enabled(trigger) && !trigger.Senses(game.X, game.Y) &&
+                    !game.Devices.Terrain.Triggered(trigger)) return;
             }
             m_visible = true;
         }

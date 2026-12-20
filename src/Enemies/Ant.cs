@@ -34,6 +34,7 @@ internal sealed class Ant
     private static readonly Sprite[] Crawling = Sequence("awkc", 1, 10);
     private readonly MapObject m_spawn;
     private readonly int m_sourceId;
+    private MapObject m_mover;
     private readonly Random m_random;
     private readonly int m_reaction, m_rangeBias;
     private readonly int m_walkChance;
@@ -61,6 +62,8 @@ internal sealed class Ant
     public float VoicePitch { get; }
     public bool Blue => m_spawn.Variant == 1;
     public bool FiringFromCeiling => m_action == Action.CeilingFire;
+    public int MuzzleX => X + Facing * (FiringFromCeiling ? 20 : 30);
+    public int MuzzleY => Y + Inset - (FiringFromCeiling ? 14 : 30);
     public bool Visible => Health > 0 && m_action != Action.Hidden;
     public bool Active => Visible && !Hanging;
     public bool Burning => m_fire != null;
@@ -106,18 +109,36 @@ internal sealed class Ant
         Y = Grounded ? Map.FloorBelow(X, spawn.Y - 24) : spawn.Y;
         Health = spawn.Health;
         m_recovery = m_random.Next(17, 45);
-        if (Jumper)
-        {
-            // Keep a preference for the life of the ant, but vary each retreat.
-            m_walkChance = m_random.Next(2) == 0 ? 75 : 25;
-            m_retreatDelay = NextRetreatDelay();
-        }
+        // Keep a preference for the life of the ant, but vary each retreat.
+        m_walkChance = m_random.Next(2) == 0 ? 75 : 25;
+        m_retreatDelay = NextRetreatDelay();
     }
 
-    public void PrepareJump(List<Ant> group)
+    // A switch can relocate a hanging ant to another ceiling. Keep the
+    // original map ID so a checkpoint can restore it at its new position.
+    public void MovePod(MapObject mover)
     {
+        if (m_sourceId != mover.Links[1] || !Hanging) return;
+        m_mover = mover;
+        X = mover.X;
+        Y = mover.Y;
+        Pod = new CocoonMotion(m_spawn with { X = X, Y = Y });
+    }
+
+    public int? PodOpacity(Factory game) => m_mover != null && Hanging
+        ? Math.Clamp(game.Devices.SwitchAge(m_mover, game.Tick) * 255 / 60, 0, 255) : null;
+
+    public void PrepareSpawn(List<Ant> group)
+    {
+        if (Health <= 0) return;
+        if (!Jumper)
+        {
+            if (Grounded) StandClearOfWall();
+            return;
+        }
+
         // Also initialise untouched ants from checkpoints made before jump support.
-        if (!Jumper || m_dropAt >= 0 || Health <= 0) return;
+        if (m_dropAt >= 0) return;
         Facing = m_spawn.Direction;
         X = m_spawn.X;
         Y = m_spawn.Y;
@@ -129,12 +150,39 @@ internal sealed class Ant
         {
             if (other == this) break;
             if (other.Jumper && Math.Abs(Y - other.Y) < 44 && Math.Abs(X - other.X) < JumpSpacing)
-                X = other.X - Facing * JumpSpacing;
+            {
+                // Try the other side of the group if spacing them backwards
+                // would bury the second ant's tail in the wall.
+                int spaced = other.X - Facing * JumpSpacing;
+                if (!RoomToJump(spaced) && RoomToJump(other.X + Facing * JumpSpacing))
+                    spaced = other.X + Facing * JumpSpacing;
+                while (spaced != X && !RoomToJump(spaced)) spaced += Math.Sign(X - spaced);
+                X = spaced;
+            }
         }
 
         // Two screen pixels per source pixel, four simulation steps per source tick.
         m_rise = m_spawn.JumpY * 0.5f;
         Begin(Action.Bounding);
+
+        bool RoomToJump(int x) => Map.Fits(x, Y) &&
+            !Map.Solid(x - DoorReach, Y - 20) && !Map.Solid(x + DoorReach, Y - 20);
+    }
+
+    private void StandClearOfWall()
+    {
+        // Some markers put the feet just inside a room. Find enough space to
+        // turn either way, keeping the entire move on the same platform.
+        int direction = Map.Solid(X - DoorReach, Y - 36) ? 1 : -1;
+        int x = X;
+        while (Map.Solid(x - direction * DoorReach, Y - 36))
+        {
+            if (Math.Abs(x - X) == DoorReach) return;
+            x += direction;
+            if (!Map.Solid(x, Y) || Map.Solid(x, Y - 1) || Map.Solid(x + direction * DoorReach, Y - 36))
+                return;
+        }
+        X = x;
     }
 
     internal void Save(BinaryWriter writer)
@@ -178,6 +226,9 @@ internal sealed class Ant
             m_burnDamage = reader.ReadInt32()
         };
         if (!ant.Hanging) ant.Pod = null;
+        else if (ant.X != ant.m_spawn.X || ant.Y != ant.m_spawn.Y)
+            foreach (var obj in Map.Objects)
+                if (obj.Kind == "SWITCH_MOVER" && obj.Links.Length > 1) ant.MovePod(obj);
         if (ant.m_burnLeft > 0 && ant.Health > 0) ant.m_fire = new MovingFire(ant.X);
         return ant;
     }
@@ -254,7 +305,7 @@ internal sealed class Ant
         HiddenTail = 0;
         m_action = action;
         m_age = 0;
-        if (Jumper && action == Action.Waiting) m_retreatDelay = NextRetreatDelay();
+        if (action == Action.Waiting) m_retreatDelay = NextRetreatDelay();
     }
 
     private bool Triggered(Factory game)
@@ -268,7 +319,7 @@ internal sealed class Ant
     public void Update(Factory game)
     {
         // Keep a mid-jump spawn suspended until its room comes into range.
-        if (m_action == Action.Bounding && m_dropAt < 0)
+        if (Jumper && m_action == Action.Bounding && m_dropAt < 0)
         {
             if (Math.Abs(game.X - m_spawn.X) > 500 || Math.Abs(game.Y - Y) > 218) return;
             m_dropAt = game.Tick;
@@ -330,7 +381,7 @@ internal sealed class Ant
             game.AntCall(this);
             m_called = true;
         }
-        if (Grounded && m_recovery > 0) m_recovery--;
+        if (m_recovery > 0 && (Grounded || m_action is Action.Crawling or Action.CeilingFire)) m_recovery--;
         if (Grounded && game.Tick - m_lastHit < 9) return;
         m_age++;
         switch (m_action)
@@ -350,7 +401,7 @@ internal sealed class Ant
                 if (m_age >= 16 + m_reaction)
                 {
                     Begin(Action.Diving);
-                    m_rise = -5.8f;
+                    m_rise = range > 200 && CanLongJump(game.Devices) ? -8.6f : -5.8f;
                     m_recovery = 48;
                 }
                 break;
@@ -399,53 +450,54 @@ internal sealed class Ant
             return;
         }
 
-        if (m_dodge)
+        // Roll once per original game tick while engaged. A hit can also
+        // provoke a dodge without waiting for the next roll.
+        bool engaged = range < AttackRange && Math.Abs(dy) < 200 &&
+            X - game.CombatLeft is >= 16 and <= Factory.StandardWidth - 16;
+        if (m_dodge || (engaged && (game.Tick + m_spawn.Id) % 4 == 0 && m_random.Next(32) == 0))
         {
             m_dodge = false;
-            if (m_random.Next(2) == 0 && CanReachCeiling(game.Devices))
-            {
-                m_rise = -12;
-                Begin(Action.Leaping);
-                return;
-            }
+            if (dy >= -24 && TryCeiling(game)) return;
+            if (range > 80 && TryRetreat(game)) return;
         }
 
-        if (m_recovery == 0 && range < AttackRange && Math.Abs(dy) < 200 &&
-            X - game.CombatLeft is >= 16 and <= Factory.StandardWidth - 16 &&
-            game.ClearPath(X, Y - 30, (int)game.X, (int)game.Y - 30))
+        if (m_recovery == 0 && engaged && CanAim(game))
         {
-            if (range < 200 + m_rangeBias / 2 && Math.Abs(dy) < 54 && (range < 92 || m_random.Next(2) == 0))
-                Begin(Action.Crouching);
-            else
-            {
-                Begin(Action.Aiming);
-                // Give the next ant in the queue a moment to react when a door opens.
-                foreach (var other in game.Ants)
-                    if ((other.m_action is Action.Waiting or Action.Running) && other.Facing == Facing &&
-                        Math.Abs(other.X - X) < 160 && Math.Abs(other.Y - Y) < 40)
-                        other.m_recovery = Math.Max(other.m_recovery, 14);
-            }
+            bool pounce = Math.Abs(dy) < 54 && ShouldPounce(game.Devices, range);
+            Begin(pounce ? Action.Crouching : Action.Aiming);
             return;
         }
 
-        bool pursuing = range >= 48 && Math.Abs(dy) <= 100;
-        if (!pursuing || !Run(game))
+        if (range >= 48 && Math.Abs(dy) <= 100 && Run(game))
         {
-            if (m_action == Action.Running) Begin(Action.Waiting);
-            else if (Jumper && pursuing && m_age >= m_retreatDelay &&
-                !game.ClearPath(X, Y - 30, (int)game.X, (int)game.Y - 30) && CanRetreat(game, -Facing))
-            {
-                if (m_random.Next(100) < m_walkChance)
-                    Begin(Action.BackingOff);
-                else
-                {
-                    Facing = -Facing;
-                    m_rise = -m_random.Next(30, 44) / 10f;
-                    Begin(Action.Bounding);
-                }
-            }
+            if (m_action != Action.Running) Begin(Action.Running);
         }
-        else if (m_action != Action.Running) Begin(Action.Running);
+        else if (m_action == Action.Running) Begin(Action.Waiting);
+        else if (engaged && m_age >= m_retreatDelay && !CanAim(game))
+        {
+            if (dy >= -24 && TryCeiling(game)) return;
+            if (!TryRetreat(game)) Begin(Action.Waiting);
+        }
+    }
+
+    // Check from the muzzle. The body can see over a ledge while the gun still points into it.
+    private bool CanAim(Factory game) =>
+        game.ClearPath(X, MuzzleY, MuzzleX, MuzzleY) &&
+        game.ClearPath(MuzzleX, MuzzleY, (int)game.X, (int)game.Y - 30);
+
+    private bool ShouldPounce(MapDevices devices, int range)
+    {
+        if (range < 92) return true;
+        if (range <= 200) return m_random.Next(2) == 0;
+        return range < 300 && m_random.Next(3) == 0 && CanLongJump(devices);
+    }
+
+    private bool CanLongJump(MapDevices devices)
+    {
+        // At -8.6 vertical speed the dive rises 78 pixels and lands on tick 38.
+        int landing = X + Facing * 266;
+        return !Blocked(devices, X + Facing * 133, Y - 122) &&
+            !Blocked(devices, landing, Y - 24) && Blocked(devices, landing, Y + 24);
     }
 
     private bool Run(Factory game)
@@ -458,11 +510,13 @@ internal sealed class Ant
             int ahead = (other.X - X) * Facing;
             if (ahead < 0 || ahead >= gap || (ahead == 0 && other.m_spawn.Id >= m_spawn.Id)) continue;
             gap = ahead;
-            queued = other.m_action == Action.Waiting && other.Facing == Facing;
+            queued = other.Facing == Facing
+                ? other.m_action is Action.Waiting or Action.BackingOff
+                : other.m_action == Action.Bounding;
         }
 
-        // Back away from a stopped neighbour. Leave a little slack so neither
-        // ant keeps changing direction at the edge of the gap.
+        // Give a retreating neighbour room to get a firing angle around a ledge.
+        // Leave enough slack to avoid alternating between forward and backward steps.
         int spacing = Jumper ? JumpSpacing : 64;
         bool back = queued && gap < spacing;
         if (!back && gap < (queued ? spacing + 4 : spacing - 12)) return false;
@@ -488,10 +542,11 @@ internal sealed class Ant
         // Follow the tread one pixel at a time and stop at the lip of a shaft.
         int x = X + direction, y = Y - 1;
         while (y <= Y + 1 && !Map.Solid(x, y) && !devices.Terrain.Contains(x, y)) y++;
+        // Check the full reach high enough to clear the slope under the claws.
         int front = x + direction * (Jumper ? DoorReach : 20);
         if (y > Y + 1 || devices.ClearOfDoors(x, y, DoorReach) != x ||
             Blocked(devices, x, y - 1) || Blocked(devices, front, y - 12) ||
-            Blocked(devices, front, y - 36)) return false;
+            Blocked(devices, front, y - 36) || Map.Solid(x + direction * DoorReach, y - 36)) return false;
         X = x;
         Y = y;
         return true;
@@ -500,18 +555,48 @@ internal sealed class Ant
     private static bool Blocked(MapDevices devices, int x, int y) =>
         Map.Solid(x, y) || devices.StopsShot(x, y);
 
-    private bool CanReachCeiling(MapDevices devices)
+    private bool TryCeiling(Factory game)
     {
         for (int h = 50; h <= 204; h++)
-            if (Blocked(devices, X, Y - h)) return h > 76;
+        {
+            if (!Blocked(game.Devices, X, Y - h)) continue;
+            if (h <= 76) return false;
+            // Don't keep jumping back onto a ceiling that ends at this wall.
+            int ahead = X + Math.Sign(game.X - X) * (DoorReach + 1);
+            if (CrawlBlocked(game.Devices, ahead, Y - h + CeilingHeight + 1)) return false;
+            // Avoid landing on a neighbour already crawling across this stretch.
+            foreach (var other in game.Ants)
+            {
+                if (!other.Active || Math.Abs(other.X - X) >= DoorReach) continue;
+                if (other.m_action == Action.Leaping && Math.Abs(other.Y - Y) < CeilingHeight) return false;
+                if (other.m_action is Action.Crawling or Action.CeilingFire &&
+                    Math.Abs(other.Y - CeilingHeight - (Y - h)) < 24) return false;
+            }
+            m_rise = -12;
+            Begin(Action.Leaping);
+            return true;
+        }
         return false;
+    }
+
+    private bool TryRetreat(Factory game)
+    {
+        if (!CanRetreat(game, -Facing)) return false;
+        if (m_random.Next(100) < m_walkChance)
+            Begin(Action.BackingOff);
+        else
+        {
+            Facing = -Facing;
+            m_rise = -m_random.Next(30, 44) / 10f;
+            Begin(Action.Bounding);
+        }
+        return true;
     }
 
     private bool BackOff(Factory game, int dx)
     {
         // Keep watching the ledge and stop if the player comes into view.
-        if (m_age > 18 + m_reaction || dx * Facing <= 0 ||
-            game.ClearPath(X, Y - 30, (int)game.X, (int)game.Y - 30)) return false;
+        if (m_age > 48 + m_reaction || dx * Facing <= 0 || (m_age > 8 && CanAim(game))) return false;
         for (int i = 0; i < 2; i++)
         {
             if (!CanRetreat(game, -Facing) || !Step(game.Devices, -Facing)) return false;
@@ -534,7 +619,8 @@ internal sealed class Ant
     {
         if (m_action == Action.Bounding)
         {
-            int travel = (Math.Abs(m_spawn.JumpX) + (m_age & 1)) / 2;
+            // Standing spawns have no jump velocity in the map.
+            int travel = Jumper ? (Math.Abs(m_spawn.JumpX) + (m_age & 1)) / 2 : 6;
             for (int i = 0; i < travel && CanRetreat(game, Facing); i++) X += Facing;
         }
         else if (m_action == Action.Diving)
@@ -543,6 +629,7 @@ internal sealed class Ant
             {
                 int front = X + Facing * (Jumper ? DoorReach : 22);
                 if (game.Devices.ClearOfDoors(X + Facing, Y, DoorReach) != X + Facing ||
+                    Map.Solid(X + Facing * (Dive.Width - Dive.Anchor), Y - 36) ||
                     Blocked(game.Devices, front, Y - 20) || Blocked(game.Devices, X + Facing, Y - 1))
                 {
                     Begin(Action.Falling);
@@ -582,6 +669,10 @@ internal sealed class Ant
         }
     }
 
+    private static bool CrawlBlocked(MapDevices devices, int front, int y) =>
+        Blocked(devices, front, y - CeilingHeight) || Blocked(devices, front, y - 36) ||
+        Blocked(devices, front, y - 10);
+
     private void Crawl(Factory game, int dx, int dy)
     {
         if ((Math.Abs(dx) < 24 && dy > 0) || Math.Abs(dx) > 560)
@@ -601,7 +692,8 @@ internal sealed class Ant
             int x = X + Facing;
             if (game.Devices.ClearOfDoors(x, Y, DoorReach) != x ||
                 !Blocked(game.Devices, x, Y - CeilingHeight - 1) ||
-                Blocked(game.Devices, x, Y - CeilingHeight) || Blocked(game.Devices, x, Y - 10))
+                Blocked(game.Devices, x, Y - CeilingHeight) || Blocked(game.Devices, x, Y - 10) ||
+                CrawlBlocked(game.Devices, x + Facing * DoorReach, Y))
             {
                 Begin(Action.Falling);
                 return;
@@ -651,23 +743,25 @@ internal sealed class Ant
         int top = ActorLighting.Feet - sprite.Height;
         sprite.DrawFigure(figure, ActorLighting.Centre, top, Facing < 0, HiddenTail);
         Feet.Apply(figure, sprite.Height);
-        if (!Dropping) return;
+        // A falling ant can land with its tail still inside a low arch.
+        // Keep the boot inset on the tread, clipping only above the feet.
+        if (!Dropping && !Grounded) return;
 
         // The strand extends above the pod. Mask the silhouette before lighting
         // so only the exposed part casts a shadow or appears in a reflection.
         int left = ActorLighting.Centre - (Facing < 0 ? sprite.Width - sprite.Anchor : sprite.Anchor);
-        for (int j = top; j < ActorLighting.Feet; j++)
+        for (int j = top; j < ActorLighting.Feet - Inset; j++)
         for (int i = left; i < left + sprite.Width; i++)
         {
             ref int pixel = ref figure.Pixels[j * figure.Width + i];
-            if (pixel != 0 && Map.Solid(X + i - ActorLighting.Centre, Y + j - ActorLighting.Feet))
+            if (pixel != 0 && Map.Solid(X + i - ActorLighting.Centre, Y + Inset + j - ActorLighting.Feet))
                 pixel = 0;
         }
     }
 
     public bool Contains(int x, int y, int tick)
     {
-        if (Dropping && Map.Solid(x, y)) return false;
+        if ((Dropping || Grounded && y < Y) && Map.Solid(x, y)) return false;
         var sprite = Pose(tick);
         int row = y - (Y + Inset - sprite.Height);
         x -= Feet.AtRow(row, sprite.Height);

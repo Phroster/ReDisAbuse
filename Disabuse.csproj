@@ -16,6 +16,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <EmbeddedResource Include="Factory.art.gz" />
     <EmbeddedResource Include="Title.png" />
+    <EmbeddedResource Include="Assets/Coffee.png" />
     <EmbeddedResource Include="Assets/Disabuse.ico" />
     <!-- The dry turbine is already mixed into factory.wav. -->
     <None Remove="Sounds/turbine.wav" />

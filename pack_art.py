@@ -1,4 +1,4 @@
-"""Pack the first two campaign maps and their artwork from Debian's original shareware archive."""
+"""Pack the three campaign maps and their artwork from Debian's original shareware archive."""
 import gzip
 import hashlib
 import json
@@ -72,7 +72,7 @@ def entries(data):
 with tarfile.open(archive) as tar:
     art = {name: verified_art(name) for name in sources}
     levels = []
-    for number in (1, 2):
+    for number in (1, 2, 3):
         data = tar.extractfile(f"abuse-lib-2.00.orig/unpacked/levels/level{number:02}.spe").read()
         levels.append({name: value for name, (_, value) in entries(data)})
 
@@ -300,7 +300,7 @@ def pack_map(number, level):
             obj.update(RangeX=rx*2, RangeY=ry*2, OffX=off_x[index]*2, OffY=off_y[index]*2)
         if obj["Kind"] in ("ANT_ROOF", "HIDDEN_ANT", "BOLDER"):
             obj["Health"] = hp
-        if obj["Kind"] in ("ANT_ROOF", "HIDDEN_ANT", "SWITCH_DOOR") and number == 2:
+        if obj["Kind"] in ("ANT_ROOF", "HIDDEN_ANT", "SWITCH_DOOR") and number >= 2:
             obj.update(Variant=variant, Direction=direction)
         if obj["Kind"] == "ANT_ROOF" and obj["State"] == 6:
             # These ants are already in flight when the room becomes active.

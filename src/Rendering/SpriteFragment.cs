@@ -48,7 +48,7 @@ internal sealed class SpriteFragment
         return new SpriteFragment(source, null, cells.ToArray(), flip);
     }
 
-    public static List<SpriteFragment> Split(Sprite source, Sprite effect)
+    public static List<SpriteFragment> Split(Sprite source, Sprite effect, int maxPixels = MaxPixels, bool metal = false)
     {
         var pixels = new List<(int X, int Y)>();
         for (int y = 0; y < source.Height; y += 2)
@@ -58,7 +58,7 @@ internal sealed class SpriteFragment
         var pieces = new List<SpriteFragment>();
         void Divide((int X, int Y)[] cells)
         {
-            if (cells.Length <= MaxPixels)
+            if (cells.Length <= maxPixels)
             {
                 pieces.Add(new SpriteFragment(source, effect, cells));
                 return;
@@ -66,8 +66,16 @@ internal sealed class SpriteFragment
 
             int width = cells.Max(p => p.X) - cells.Min(p => p.X);
             int height = cells.Max(p => p.Y) - cells.Min(p => p.Y);
-            // Slightly oblique cuts avoid straight vertical and horizontal seams.
-            int Order((int X, int Y) p) => width >= height ? 5 * p.X + p.Y : 5 * p.Y - p.X;
+            // Stagger the angle between neighbouring plates. A shallow kink
+            // gives the torn edges a few teeth at the original pixel scale.
+            int slope = 1;
+            if (metal) slope = (pieces.Count + cells.Length) % 2 == 0 ? 3 : -4;
+            int Order((int X, int Y) p)
+            {
+                var (along, across) = width >= height ? (p.X, p.Y) : (p.Y, -p.X);
+                int tooth = metal ? Math.Abs((across & 14) - 8) * 2 : 0;
+                return 5 * along + slope * across + tooth;
+            }
             Array.Sort(cells, (a, b) => Order(a).CompareTo(Order(b)));
             int middle = cells.Length / 2;
             Divide(cells[..middle]);

@@ -9,7 +9,7 @@ internal sealed class TrapDoor(MapObject item)
     private static readonly Sprite[] Middle = Sequence("cdor", 1, 7);
     public MapObject Trigger { get; } = Map.Linked(item);
     private readonly Sprite[] m_frames = item.Kind == "TRAP_DOOR2" ? End : Middle;
-    internal int Frame { get; set; }
+    internal int Frame { get; set; } = item.State == 2 ? 6 : 0;
 
     private Sprite Image => m_frames[Frame];
     private bool Flip => item.Direction < 0;
@@ -26,6 +26,11 @@ internal sealed class TrapDoor(MapObject item)
 
     public void Update(Factory game, int age)
     {
+        if (Trigger.Kind == "GATE_NOT")
+        {
+            if (game.Tick % 4 == 0) Frame = Math.Clamp(Frame + (age < 0 ? -1 : 1), 0, m_frames.Length - 1);
+            return;
+        }
         if (age < 0) return;
         Frame = Math.Min(age / 4, m_frames.Length - 1);
         if (age == 0 && m_frames == End) game.Play("clatter2", 0.65f, item.X);

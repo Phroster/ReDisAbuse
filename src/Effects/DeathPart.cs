@@ -15,6 +15,7 @@ internal sealed class DeathPart
     private readonly int m_phase, m_radius, m_splitAge, m_spin;
     private Vector2 m_position, m_velocity;
     private int m_rotation, m_bounces, m_firstBounce;
+    public bool IsCasing { get; init; }
     public bool Fragment => m_splitAge > 0;
     public int X => (int)m_position.X;
     public int Y => (int)m_position.Y;
@@ -62,9 +63,11 @@ internal sealed class DeathPart
 
     public void Split(List<DeathPart> parts, int index, float speed, int age)
     {
-        // Only the first hard impact breaks a piece. Keep the small head intact.
-        if (Fragment || m_bounces != 1 || m_normal[0].Width < 16) return;
-        var pieces = SpriteFragment.Split(m_normal[m_rotation], m_effect?[m_rotation]);
+        // The intact housing plates already spin as fragments. Their
+        // splinters are ordinary fragments and cannot split again.
+        if (m_bounces != 1) return;
+        if (!IsCasing && (Fragment || m_normal[0].Width < 16)) return;
+        var pieces = SpriteFragment.Split(m_normal[m_rotation], m_effect?[m_rotation], metal: IsCasing);
         if (pieces.Count < 2) return;
 
         // Keep the piece nearest the impact at the parent's index for smoke and pooling.

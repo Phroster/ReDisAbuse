@@ -69,7 +69,7 @@ internal sealed class BreakableTerrain
         if (item.Links.Length == 0) return true;
         var trigger = Map.Linked(item);
         return trigger.Kind == "DEATH_SENSOR" ||
-               trigger.Kind == "GATE_DELAY" && Map.Linked(trigger).Kind is "SENSOR" or "SWITCH_ONCE";
+               trigger.Kind == "GATE_DELAY" && (Map.Number >= 2 || Map.Linked(trigger).Kind is "SENSOR" or "SWITCH_ONCE");
     }
 
     public bool Contains(int x, int y)
@@ -105,7 +105,7 @@ internal sealed class BreakableTerrain
     // Resolve the chain from the switch to the floor, then from the floor to the hatch.
     private int SignalAge(MapObject trigger, Factory game)
     {
-        if (Map == LevelTwo || trigger.Kind == "SWITCH_ONCE") return game.Devices.SwitchAge(trigger, game.Tick);
+        if (Map.Number >= 2 || trigger.Kind == "SWITCH_ONCE") return game.Devices.SwitchAge(trigger, game.Tick);
         ref int due = ref m_gateTicks[trigger.Id];
         if (due != 0) return game.Tick - due;
         var source = Map.Linked(trigger);

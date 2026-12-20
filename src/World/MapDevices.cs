@@ -15,7 +15,7 @@ internal sealed class MapDevices
     public readonly List<RockFragment> Fragments = [];
     public readonly SwitchedLight[] Dimmers = Map.Lights.Where(l => l.SensorId != 0).Select(l => new SwitchedLight(l)).ToArray();
     private readonly MapObject[] m_sensors;
-    private readonly MapObject[] m_logic = Map == LevelTwo ? SignalOrder() : [];
+    private readonly MapObject[] m_logic = Map.Number >= 2 ? SignalOrder() : [];
     public readonly (MapObject Start, MapObject End)[] Ladders = BuildLadders();
     public readonly MapObject[] Steps = OfKind("STEP");
     public readonly MapObject[] Pushers = OfKind("PUSHER");
@@ -25,7 +25,10 @@ internal sealed class MapDevices
     public readonly AntCrack[] Cracks = OfKind("ANT_CRACK").Select(o => new AntCrack(o)).ToArray();
     public readonly Pickup[] Pickups;
     private readonly Dictionary<int, Pickup> m_pickupsById;
-    private readonly MapObject m_mover = Map.Objects.SingleOrDefault(o => o.Kind == "SWITCH_MOVER");
+    private readonly MapObject[] m_antMovers = Map.Objects.Where(o =>
+        o.Kind == "SWITCH_MOVER" && o.Links.Length > 1 && Map.Linked(o, 1).Kind == "ANT_ROOF").ToArray();
+    private readonly MapObject m_mover = Map.Objects.SingleOrDefault(o =>
+        o.Kind == "SWITCH_MOVER" && o.Links.Length > 1 && Map.Linked(o, 1).Kind == "TELE2");
     private readonly MapObject m_station, m_packSensor, m_padSensor;
     private readonly MapObject[] Stations = OfKind("RESTART_POSITION");
     public readonly BreakableTerrain Terrain;
@@ -39,7 +42,7 @@ internal sealed class MapDevices
     public MapDevices(Random random, FloorFireMode fireMode, bool speedPickup)
     {
         Terrain = new BreakableTerrain(fireMode);
-        m_sensors = Map == LevelTwo ? OfKind("SENSOR") : Turrets.Select(gun => gun.Trigger).Where(o => o.Kind == "SENSOR")
+        m_sensors = Map.Number >= 2 ? OfKind("SENSOR") : Turrets.Select(gun => gun.Trigger).Where(o => o.Kind == "SENSOR")
             .Concat(Fields.Select(f => f.Sensor)).Concat(Rocks.Select(r => r.Sensor)).Distinct().ToArray();
         var items = OfKind("HEALTH", "POWER_FAST", "MBULLET_ICON5", "MBULLET_ICON20",
             "GRENADE_ICON2", "GRENADE_ICON10", "ROCKET_ICON2", "FBOMB_ICON1");
@@ -146,6 +149,8 @@ internal sealed class MapDevices
         }
     }
 
+    public bool Blowing(MapObject jet) => jet.Links.Length == 0 || Enabled(Map.Linked(jet));
+
     public MapObject SpringAt(double x, double feet)
     {
         foreach (var pad in m_springs)
@@ -228,7 +233,7 @@ internal sealed class MapDevices
         int found = m_mover != null && Enabled(m_mover) ? 1 : 0, total = m_mover == null ? 0 : 1;
         foreach (var piece in Terrain.Sections)
         {
-            if (piece.Trigger != null || !piece.OpensPassage && Map.Objects[piece.Id - 1].Kind != "HIDDEN_WALL_3WAL")
+            if (piece.Trigger != null || !piece.OpensPassage && !piece.IsWideWall)
                 continue;
             total++;
             if (piece.Broken) found++;
@@ -265,6 +270,10 @@ internal sealed class MapDevices
             if (portal.Id == id) return portal;
         throw new ArgumentException($"Unknown portal {id}.");
     }
+
+    // Taking the pack before redirecting the pad locks out the firebomb cache.
+    public bool ReservedForPortal(Pickup item) =>
+        m_mover != null && !Enabled(m_mover) && m_packSensor.Links.Contains(item.Id);
 
     // The pods in the starting passage wait for both packs to be taken.
     public bool PickupsCollected(MapObject sensor)
@@ -362,7 +371,7 @@ internal sealed class MapDevices
         // Move the actual return pad once, leaving the shared level data untouched.
         if (m_station != null && Enabled(m_station) && !Enabled(m_mover) && m_padSensor.Senses(x, y) && !PickupsCollected(m_packSensor))
             RedirectPortal();
-        if (use && Map == LevelTwo && StationAt(x, y) is { } station)
+        if (use && Map.Number >= 2 && StationAt(x, y) is { } station)
             m_enabled[station.Id] = true;
         MapObject button = null;
         if (use)
@@ -376,6 +385,13 @@ internal sealed class MapDevices
             clunk = true;
         }
         UpdateLogic(tick);
+        foreach (var mover in m_antMovers)
+        {
+            if (Enabled(mover) || !Enabled(Map.Linked(mover))) continue;
+            m_enabled[mover.Id] = true;
+            m_openedAt[mover.Id] = tick;
+            foreach (var ant in ants) ant.MovePod(mover);
+        }
         if (tick % 4 != 0) return clunk;
         foreach (var portal in Portals)
             if (portal.Kind == "TP_DOOR")
@@ -384,7 +400,7 @@ internal sealed class MapDevices
         foreach (var door in Gates)
         {
             var trigger = Map.Linked(door);
-            if (Map == LevelTwo)
+            if (Map.Number >= 2)
             {
                 if (Enabled(trigger) || Frame(door) != 5 || !Occupied(door))
                     Animate(door, Enabled(trigger), 5);

@@ -8,7 +8,7 @@
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
-I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. The first two levels are playable. Level 2 adds ladders, springs, cleaner robots and grenade-throwing juggernauts.
+I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. All three levels are playable. Level 2 introduces grenade-throwing juggernauts. In Level 3 you get to find out how long you can hold off a swarm of ants while the floor gives way beneath you.
 
 I may have got a bit carried away with the explosions.
 
@@ -74,7 +74,7 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 ## Play Disabuse
 
-[Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Level 1 guide and secrets](GUIDE.md)
+[Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Campaign guide and Level 1 secrets](GUIDE.md)
 
 **Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for ten seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
 
@@ -89,7 +89,7 @@ Easy halves incoming damage and gives breakable walls a brief glint. Normal keep
 | Climb a ladder | W / S or Up / Down, then move sideways to step off |
 | Ride a lift | Down / S at either stop, or Up / W to go back up |
 | Save, use a switch, teleporter or exit | Down or S |
-| Load last checkpoint / return to demo | F9 / Esc |
+| Load last checkpoint / confirm return to title | F9 / Esc |
 | Aim independently of movement | Move the mouse |
 | Previous / next weapon | Scroll up / down or press `,` / `.` (no Shift) |
 | Fire towards the crosshair | Left mouse button |
@@ -98,7 +98,9 @@ Easy halves incoming damage and gives breakable walls a brief glint. Normal keep
 | Toggle CRT | F2 |
 | Full screen | Alt+Enter or Command+Enter on Mac |
 
-The controller uses the D-pad or left stick, north or south to jump, Down to interact, west to shoot, left shoulder to cycle weapons and Start to pause. Hold the east button for super speed once you've picked it up.
+On a controller, move with the left stick or D-pad and **aim with the right stick**. Release the stick to keep aiming in that direction, even when you turn around. Hold **R2 / RT** or the west button (Square on PlayStation, X on Xbox) to fire. Use **L1 / LB** for the previous weapon and **R1 / RB** for the next.
+
+Once you've collected the lightning bolt, hold **L2 / LT** or the east button to sprint. Use the north or south button to jump, Down to interact and Start to pause. Press **✕ on PlayStation, A on Xbox or Enter** to skip the end-of-level tally and continue.
 
 Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. Each level has its own save. From the title or demo, **F9** loads the most recent one.
 
@@ -119,7 +121,7 @@ If macOS says Disabuse **is damaged** or **will damage your computer**, don't ov
 - **Little touches around the factory.** Dust drifts through the light. The ventilation fans all turn at different speeds, and you can hear the difference as you walk past. When the floor gives way, the green strips turn red and alarm lights sweep across the walls.
 - **A new industrial soundtrack.** You can hear a lift whirring, the crackle of a nearby force field and, when things get desperate, your own breathing inside the helmet.
 - **A bit of a mess.** Blood runs down the walls and pools on the floor. Walk through it and you'll leave a trail. Puddles reflect the action and wet footprints dry behind you.
-- **A live demo.** Leave the game running and watch the computer play both levels. It finds the secrets in Level 1 and takes its weapons into Level 2.
+- **A live demo.** Leave the game running and watch the computer play all three levels. It finds the secrets in Level 1 and takes its weapons and ammo through the rest of the campaign.
 - **Widescreen and CRT scanlines.** You can see further down the corridors. I've also smoothed the diagonals on the ramps and added a little shading where the walls meet the floor.
 
 ## A bit of history
@@ -147,7 +149,6 @@ If you run past a vent and think *“Hang on, did the steam actually do that in 
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
-- **More levels.** I'd like to add Level 3, then see if the computer can play through the whole shareware campaign in one go.
 
 ## Credits
 
@@ -158,6 +159,7 @@ Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12
 - **Factory ambience** — [Construction site by newlocknew](https://freesound.org/people/newlocknew/sounds/880644/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). I slowed, filtered and crossfaded two excerpts over the turbine hum.
 - **Ant voices** — [CVLTIV8R’s alien vocal](https://freesound.org/people/CVLTIV8R/sounds/803951/) layered with Breviceps’ [attack snarl](https://freesound.org/people/Breviceps/sounds/466830/) and [dragon growls](https://freesound.org/people/Breviceps/sounds/479380/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Weapon sounds** — I layered [Kurt’s gunshots](https://opengameart.org/content/gunshots) with [Kenney’s sci-fi sounds](https://opengameart.org/content/sci-fi-sounds), [SpringySpringo’s reloads](https://opengameart.org/content/gun-reload-sounds) and [rubberduck’s sci-fi effects](https://opengameart.org/content/50-cc0-sci-fi-sfx) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Turrets** — I trimmed [qubodup’s Howitzer Artillery Gun Shot 03](https://freesound.org/people/qubodup/sounds/161341/) to half a second so the shots can overlap during a volley ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Collapsing floor** — [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 I built Disabuse with some help from OpenAI Codex, often pulling in my hand-written code from my other projects to help build this new one.

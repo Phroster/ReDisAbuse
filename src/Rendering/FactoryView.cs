@@ -36,6 +36,15 @@ internal sealed class FactoryView
         int cy = (int)game.CameraY;
         var lighting = m_foundry.Lighting;
         lighting.BeginFrame();
+        foreach (var gun in game.Devices.Turrets)
+        {
+            if (gun.Health <= 0 || gun.X - c < -80 || gun.X - c > Width + 80 || gun.Y - cy is < -80 or > Height + 80) continue;
+            var sprite = gun.Image;
+            int radius = sprite.Height / 2;
+            var housing = lighting.AddFigure(gun.X, gun.Y + radius, radius, false, roundRadius: radius, mounted: true);
+            sprite.Draw(housing, ActorLighting.Centre - sprite.Anchor, ActorLighting.Feet - sprite.Height);
+        }
+        foreach (var debris in game.Debris) debris.AddPlates(lighting, c, cy);
         foreach (var crack in game.Devices.Cracks) crack.AddFigure(lighting, c, cy);
         foreach (var ant in game.Ants) ant.Remains?.AddBody(lighting, c, cy, t);
         foreach (var ant in game.Ants)
@@ -43,7 +52,8 @@ internal sealed class FactoryView
             int x = ant.X - c, y = ant.Y - cy;
             // Include figures just outside the viewport while their shadows can reach it.
             if (!ant.Visible || x < -144 || x > Width + 144 || y < -120 || y > Height + 144) continue;
-            var figure = lighting.AddFigure(ant.X, ant.Y, ant.CentreHeight, ant.Grounded, ant.Inset);
+            var figure = lighting.AddFigure(ant.X, ant.Y, ant.CentreHeight, ant.Grounded, ant.Inset,
+                ant.PodOpacity(game), mounted: ant.Pod != null);
             ant.DrawFigure(figure, t);
         }
         foreach (var robot in game.Devices.Robots)
@@ -121,6 +131,7 @@ internal sealed class FactoryView
             f.Text(left, top + 2, text, 2, Dark, opacity);
             f.Text(left, top, text, 2, text == "SAVED" ? Cyan : Orange, opacity);
         }
+        if (game.ConfirmingQuit) return f.Pixels;
         if (game.Training && game.PlayerVisible && !game.InTransit && !game.Paused) TrainingCourse.DrawHint(f, game);
         if (game.Paused) DrawPause();
         if (!game.PlayerVisible) return f.Pixels;

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Avalonia.Input;
 using DTC.Core.Gaming;
 using static Disabuse.FactoryArt;
@@ -7,7 +8,7 @@ namespace Disabuse;
 /// <summary>
 /// Positions are in world pixels. The player's origin is between its feet.
 /// </summary>
-internal sealed class Factory : IGameSession
+internal sealed class Factory : IGameSession, IGamepadAim
 {
     public const int StandardWidth = 640, Height = 480;
     // The window, CRT and lighting buffers share one size for the life of the process.
@@ -47,11 +48,13 @@ internal sealed class Factory : IGameSession
     private double m_endTime;
     private LevelReport m_report;
     private TitleScreen m_title;
+    private QuitPrompt m_quit;
     private Difficulty m_preferred;
     private int m_halfDamage;
     private int m_nextLavaHit;
     public Difficulty Difficulty { get; private set; }
     public bool OnTitle => m_title != null;
+    public bool ConfirmingQuit => m_quit != null;
     private const double ReportMeltSeconds = 70.0 / 60;
     private const double DeathMeltSeconds = ReportMeltSeconds / 1.5;
     private ColumnMelt m_melt;
@@ -66,12 +69,15 @@ internal sealed class Factory : IGameSession
     private readonly GameAudio m_audio;
     public SoundLoop FieldHum { get; }
     public SoundLoop FanWhirr { get; }
+    public SoundLoop CleanerEngine { get; }
     public SoundLoop Breathing { get; }
     public SoundLoop SpeedMotor { get; }
     private readonly MusicTrack m_hum = new(Sound("factory"), 0.42f) { LoopWholeTrack = true };
     private double m_speed, m_rise;
     private int m_jump, m_grace, m_footfall, m_antLanding, m_antStep;
-    private int m_nextTurretSound;
+    // At four ticks per shot, eight voices let the half-second tails finish before reuse.
+    private const int TurretVoices = 8;
+    private int m_nextTurretSound, m_turretVoice;
     // In the doubled 4wlk art the planted boot moves back 42 pixels over
     // three frame changes. Every fifth frame has both feet off the ground.
     private const int FrameTravel = 14, FramesPerStep = 5, StepTravel = FrameTravel * FramesPerStep;
@@ -93,6 +99,7 @@ internal sealed class Factory : IGameSession
     public List<PlasmaBolt> Shots { get; } = [];
     public List<EnemyShot> EnemyShots { get; } = [];
     public (int X, int Y)? PointerTarget { get; private set; }
+    public Vector2 StickAim { get; private set; }
     public (int X, int Y, int Tick) Flash { get; private set; }
     public MapDevices Devices { get; private set; }
     public List<Ant> Ants { get; private set; }
@@ -161,6 +168,7 @@ internal sealed class Factory : IGameSession
         m_audio = sound ? GameAudio.TryOpen() : null;
         FieldHum = new SoundLoop(m_audio == null ? null : Sound("field"));
         FanWhirr = new SoundLoop(m_audio == null ? null : Sound("fan"));
+        CleanerEngine = new SoundLoop(m_audio == null ? null : Sound("cleaner"), idlePitch: 0.74f);
         Breathing = new SoundLoop(m_audio == null ? null : Sound("breath"));
         SpeedMotor = new SoundLoop(m_audio == null ? null : Sound("speed"), idlePitch: 0.53f);
         Restart(autoPlay, level: startLevel);
@@ -176,7 +184,7 @@ internal sealed class Factory : IGameSession
     private static string Sound(string name) => Path.Combine(AppContext.BaseDirectory, "Sounds", name + ".wav");
     internal event Action<string, float, float, float> SoundPlayed;
 
-    internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null)
+    internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null, int voice = 0)
     {
         float variation = name switch
         {
@@ -197,7 +205,7 @@ internal sealed class Factory : IGameSession
             if (name == "antdeath") volume *= 0.35f;
             if (name is "burst" or "impact") volume *= 0.58f;
         }
-        m_audio?.Play(Sound(name), pan, volume, pitch);
+        m_audio?.Play(Sound(name), pan, volume, pitch, voice);
         SoundPlayed?.Invoke(name, pan, volume, pitch);
     }
 
@@ -231,6 +239,19 @@ internal sealed class Factory : IGameSession
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
     public void SetGamepadKey(Key key, bool down) => KeyChange(m_pad, key, down);
+
+    public void SetGamepadAim(Vector2 direction)
+    {
+        if (OnTitle || AutoPlaying || Paused || Ended || direction == Vector2.Zero) return;
+        // Hold the last bearing at rest. Filter fine adjustments more than deliberate turns.
+        float change = Vector2.Distance(StickAim, direction);
+        if (change < 0.01f) return;
+        StickAim = change >= 0.75f ? direction :
+            Vector2.Normalize(Vector2.Lerp(StickAim, direction, 0.18f + change));
+        PointerTarget = null;
+        UsingGamepad = true;
+    }
+
     public void ShowTitle() => m_title = new TitleScreen(m_preferred);
 
     private void OpenMenu()
@@ -260,15 +281,30 @@ internal sealed class Factory : IGameSession
             }
             return;
         }
-        // The controller sends its west face button as LeftCtrl.
+        // The controller sends both fire controls as LeftCtrl.
         if (source == m_keys && key is Key.LeftCtrl or Key.RightCtrl) return;
         if (!source.Add(key)) return;
         UsingGamepad = source == m_pad;
+        if (m_quit != null)
+        {
+            if (m_quit.KeyDown(key) is bool quit) AnswerQuit(quit);
+            source.Add(key);
+            return;
+        }
+        if (m_title?.Menu.ShowingAbout == true)
+        {
+            m_title.Menu.KeyDown(key);
+            return;
+        }
         if (key == Key.Escape)
         {
             if (OnTitle) m_title = null;
-            else if (Training) OpenMenu();
-            else if (!AutoPlaying) Restart(autoPlay: true);
+            else if (AutoPlaying) OpenMenu();
+            else
+            {
+                m_quit = new QuitPrompt(Paused);
+                SetPaused(true);
+            }
             source.Add(key);
             return;
         }
@@ -291,7 +327,12 @@ internal sealed class Factory : IGameSession
             source.Add(key);
             return;
         }
-        if (key == Key.R || (Ended && key == Key.Enter))
+        if (Won && key == Key.Enter)
+        {
+            m_report.Skip();
+            return;
+        }
+        if (key == Key.R || (Death != null && key == Key.Enter))
         {
             Restart(level: Level);
             source.Add(key);
@@ -300,14 +341,7 @@ internal sealed class Factory : IGameSession
         if (Ended) return;
         if (key == Key.P)
         {
-            m_code = "";
-            m_lastMoveKey = m_runKey = Key.None;
-            Paused = !Paused;
-            m_audio?.SetPaused(Paused);
-            FieldHum.SetPaused(Paused);
-            FanWhirr.SetPaused(Paused);
-            Breathing.SetPaused(Paused);
-            SpeedMotor.SetPaused(Paused);
+            SetPaused(!Paused);
             return;
         }
         if (Paused || Revival is { Rebuilding: true }) return;
@@ -319,8 +353,8 @@ internal sealed class Factory : IGameSession
             m_lastMoveKey = key;
             m_lastMoveTick = Tick;
         }
-        if (!InTransit && (key is Key.OemComma or Key.OemPeriod || source == m_pad && key == Key.LeftShift))
-            Weapons.Cycle(this, key == Key.OemComma ? -1 : 1);
+        if (!InTransit && (key is Key.OemComma or Key.OemPeriod || source == m_pad && key is Key.LeftShift or Key.RightShift))
+            Weapons.Cycle(this, key is Key.OemComma or Key.LeftShift ? -1 : 1);
         if ((key is Key.Up or Key.W) && Grounded && Devices.LiftUnder(X, Y) is { AtBottom: true })
             m_useRequested = true;
         else if (!Climbing && (key is Key.Up or Key.W || (source == m_pad && key is Key.Space or Key.Enter))) m_jump = 7;
@@ -329,6 +363,36 @@ internal sealed class Factory : IGameSession
         {
             PointerTarget = null;
             m_fireRequested = true;
+        }
+    }
+
+    private void SetPaused(bool paused)
+    {
+        if (Paused == paused) return;
+        m_code = "";
+        m_lastMoveKey = m_runKey = Key.None;
+        Paused = paused;
+        m_audio?.SetPaused(paused);
+        FieldHum.SetPaused(paused);
+        FanWhirr.SetPaused(paused);
+        CleanerEngine.SetPaused(paused);
+        Breathing.SetPaused(paused);
+        SpeedMotor.SetPaused(paused);
+    }
+
+    private void AnswerQuit(bool quit)
+    {
+        bool wasPaused = m_quit.WasPaused;
+        m_quit = null;
+        if (quit) OpenMenu();
+        else
+        {
+            var aim = PointerTarget;
+            var stick = StickAim;
+            ClearInput();
+            PointerTarget = aim;
+            StickAim = stick;
+            SetPaused(wasPaused);
         }
     }
 
@@ -366,6 +430,11 @@ internal sealed class Factory : IGameSession
     {
         using var scope = new MapScope(this);
         if (pressed) UsingGamepad = false;
+        if (m_quit != null)
+        {
+            if (m_quit.Pointer(x, y, down && pressed) is bool quit) AnswerQuit(quit);
+            return;
+        }
         if (OnTitle || AutoPlaying)
         {
             if (!OnTitle)
@@ -381,6 +450,7 @@ internal sealed class Factory : IGameSession
             m_fireRequested = true;
         m_mouseDown = down && (pressed || m_mouseDown);
         m_rightMouseDown = rightDown && (pressed || m_rightMouseDown);
+        StickAim = Vector2.Zero;
         PointerTarget = (Math.Clamp(x, 8, Width - 9), Math.Clamp(y, 8, Height - 9));
     }
 
@@ -413,6 +483,7 @@ internal sealed class Factory : IGameSession
         m_useRequested = m_fireRequested = false;
         ReleasePointer();
         PointerTarget = null;
+        StickAim = Vector2.Zero;
     }
 
     private void Restart(bool autoPlay = false, Checkpoint save = null, ColumnMelt melt = null,
@@ -426,9 +497,11 @@ internal sealed class Factory : IGameSession
             m_view = new FactoryView();
         }
         m_title = null;
+        m_quit = null;
         m_audio?.StopEffects();
         FieldHum.Stop();
         FanWhirr.Stop();
+        CleanerEngine.Stop();
         Breathing.Stop();
         SpeedMotor.Stop();
         m_audio?.SetPaused(false);
@@ -445,7 +518,7 @@ internal sealed class Factory : IGameSession
         m_holdDuringMelt = melt != null && Death != null;
         Tick = save?.Tick ?? 0;
         Hit = m_footfall = m_antLanding = m_antStep = 0;
-        m_nextTurretSound = 0;
+        m_nextTurretSound = m_turretVoice = 0;
         m_nextSquelch = m_squelch = 0;
         m_nextSpark = m_nextFault = m_fault = 0;
         Seed = save?.Seed ?? m_fixedSeed ?? Random.Shared.Next();
@@ -473,7 +546,7 @@ internal sealed class Factory : IGameSession
         Facing = save?.Facing ?? 1;
         Place(save?.Station ?? Level.Find("START"));
         Ants = save?.Ants ?? LoadAnts();
-        foreach (var ant in Ants) ant.PrepareJump(Ants);
+        foreach (var ant in Ants) ant.PrepareSpawn(Ants);
         Smoke.Clear();
         Strands.Clear();
         Armour.Clear();
@@ -503,8 +576,8 @@ internal sealed class Factory : IGameSession
         m_messageTick = Tick;
     }
 
-    private string SavePath(LevelMap map) => map == LevelTwo && m_savePath != null
-        ? Path.Combine(Path.GetDirectoryName(m_savePath) ?? "", "level02.sav")
+    private string SavePath(LevelMap map) => map.Number > 1 && m_savePath != null
+        ? Path.Combine(Path.GetDirectoryName(m_savePath) ?? "", $"level{map.Number:00}.sav")
         : m_savePath;
 
     private void Save(MapObject station)
@@ -528,6 +601,9 @@ internal sealed class Factory : IGameSession
         if (AutoPlaying && m_savePath != null &&
             File.GetLastWriteTimeUtc(SavePath(LevelTwo)) > File.GetLastWriteTimeUtc(m_savePath))
             map = LevelTwo;
+        if (AutoPlaying && m_savePath != null &&
+            File.GetLastWriteTimeUtc(SavePath(LevelThree)) > File.GetLastWriteTimeUtc(SavePath(map)))
+            map = LevelThree;
         if (ReadCheckpoint(map) is { } save) Restart(save: save, level: map);
     }
 
@@ -577,8 +653,8 @@ internal sealed class Factory : IGameSession
             {
                 if (!m_report.Advance(this)) continue;
                 var transition = new ColumnMelt(Width, Height, m_report.Draw(), ReportMeltSeconds);
-                if (Level == Campaign)
-                    Restart(AutoPlaying, melt: transition, level: LevelTwo, carried: Weapons);
+                if (Level != LevelThree)
+                    Restart(AutoPlaying, melt: transition, level: Level == Campaign ? LevelTwo : LevelThree, carried: Weapons);
                 else
                     Restart(autoPlay: true, melt: transition);
                 break;
@@ -599,6 +675,7 @@ internal sealed class Factory : IGameSession
         }
         UpdateFieldHum(elapsed);
         UpdateFanWhirr(elapsed);
+        UpdateCleanerEngine(elapsed);
         Breathing.Update(elapsed, LowHealth && PlayerVisible ? 0.29f : 0, response: Ended ? 45 : 6);
         float load = SpeedActive && Walking ? (float)(Math.Abs(m_speed) / RunSpeed) : 0;
         float pan = (float)Math.Clamp((X - Camera) / Width, 0, 1);
@@ -619,6 +696,20 @@ internal sealed class Factory : IGameSession
             }
         }
         FanWhirr.Update(elapsed, mix.Volume, mix.Pan, response: 9, pitch: mix.Pitch);
+    }
+
+    private void UpdateCleanerEngine(double elapsed)
+    {
+        var mix = (Volume: 0f, CleanerEngine.Pan, Pitch: 0.74f);
+        if (m_title == null && !Ended && !InTransit)
+        {
+            foreach (var robot in Devices.Robots)
+            {
+                var sound = robot.EngineAt(this);
+                if (sound.Volume > mix.Volume) mix = sound;
+            }
+        }
+        CleanerEngine.Update(elapsed, mix.Volume, mix.Pan, response: 8, pitch: mix.Pitch);
     }
 
     private void UpdateFieldHum(double elapsed)
@@ -863,7 +954,10 @@ internal sealed class Factory : IGameSession
             count++;
         }
         if (count == 0 || Tick < m_nextTurretSound) return;
-        Play("turretshot", 0.74f, totalX / count);
+        // Give isolated blasts full weight, easing back as reports overlap.
+        float volume = m_nextTurretSound == 0 ? 0.79f : Math.Min(0.79f, 0.46f + (Tick - m_nextTurretSound) * 0.0275f);
+        Play("turretshot", volume, totalX / count, voice: m_turretVoice);
+        m_turretVoice = (m_turretVoice + 1) % TurretVoices;
         m_nextTurretSound = Tick + 4;
     }
 
@@ -907,8 +1001,7 @@ internal sealed class Factory : IGameSession
 
     public bool TryFireAntShot(Ant ant)
     {
-        int x = ant.X + ant.Facing * (ant.FiringFromCeiling ? 20 : 30);
-        int y = ant.Y + ant.Inset - (ant.FiringFromCeiling ? 14 : 30);
+        int x = ant.MuzzleX, y = ant.MuzzleY;
         int targetX = (int)(X + m_speed * 8), targetY = (int)(Y - 30 + m_rise * 2);
         if ((targetX - x) * ant.Facing <= 0 || !ClearPath(ant.X, y, x, y) ||
             !ClearPath(x, y, targetX, targetY)) return false;
@@ -962,6 +1055,10 @@ internal sealed class Factory : IGameSession
         Climbing = false;
         X = point.X;
         Y = point.Y - (point.Kind == "TELE2" ? Teleport.PadHeight : 0);
+        // The third start marker leaves the helmet inside the low ceiling.
+        // Slide down into the room before trying to step out of the floor.
+        if (!Map.Fits((int)X, (int)Y) && !Map.Solid((int)X, (int)Y))
+            Y = Map.FloorBelow((int)X, (int)Y);
         while (Y > 0 && !Map.Fits((int)X, (int)Y)) Y--;
         CombatLeft = Math.Clamp(X - StandardWidth / 2, 0, Map.Width - StandardWidth);
         CameraY = Math.Clamp(Y - Height * 0.57, 0, Map.Height - Height);
@@ -1109,6 +1206,7 @@ internal sealed class Factory : IGameSession
         // A jet pushes the suit in addition to the player's own movement.
         foreach (var pusher in Devices.Pushers)
         {
+            if (!Devices.Blowing(pusher)) continue;
             var jet = Get("push1");
             if (X < pusher.X - jet.Anchor - 8 || X > pusher.X - jet.Anchor + jet.Width + 8 ||
                 Y < pusher.Y - jet.Height || Y > pusher.Y + 54) continue;
@@ -1189,7 +1287,7 @@ internal sealed class Factory : IGameSession
             int delta = lift.DeltaY;
             // The last short lift is 120 pixels above its pit. At the apex
             // of a normal jump the boot inset just overlaps its front lip.
-            bool atLip = Level == LevelTwo && m_rise is >= 0 and < 1 && previousY <= lift.Y + BootInset;
+            bool atLip = Level.Number >= 2 && m_rise is >= 0 and < 1 && previousY <= lift.Y + BootInset;
             if (!lift.Over(X) || (previousY > lift.Y - delta && !atLip) ||
                 target < lift.Y || !Fits((int)X, lift.Y)) continue;
             target = lift.Y;
@@ -1267,11 +1365,13 @@ internal sealed class Factory : IGameSession
             m_view.Draw(this).CopyTo(destination);
             m_melt?.Draw(destination);
         }
+        m_quit?.Draw(destination);
     }
     public void Dispose()
     {
         FieldHum.Dispose();
         FanWhirr.Dispose();
+        CleanerEngine.Dispose();
         Breathing.Dispose();
         SpeedMotor.Dispose();
         m_audio?.Dispose();

@@ -96,11 +96,13 @@ internal sealed class LevelLighting
     public void AddBeam(TransportBeam beam, bool fixture = false) =>
         m_beams.Add((beam, fixture ? 0 : m_actorCount));
 
-    public PixelSurface AddFigure(int x, int y, int centreHeight, bool grounded, int inset = 0, int? bodyAlpha = null, int contactRadius = 48)
+    public PixelSurface AddFigure(int x, int y, int centreHeight, bool grounded, int inset = 0, int? bodyAlpha = null, int contactRadius = 48,
+        int roundRadius = 0, bool mounted = false, bool shadeArmour = false)
     {
         if (m_actorCount == m_actors.Count) m_actors.Add(new ActorLighting());
         var actor = m_actors[m_actorCount++];
-        actor.Begin(x, y, centreHeight, grounded, inset, bodyAlpha, contactRadius);
+        actor.Begin(x, y, centreHeight, grounded, inset, bodyAlpha, contactRadius, roundRadius, mounted,
+            shadeArmour ? m_ambient : null);
         return actor.Silhouette;
     }
 

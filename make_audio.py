@@ -441,6 +441,21 @@ def squelches():
         save(f"squelch{i}", normalise(room(np.tanh(.65*body), .15), .83))
 
 
+def cleaner_engine():
+    # Four seconds of uneven combustion, gear chatter and a loaded cutter.
+    # Whole cycles and periodic noise keep the loop seamless at varying RPM.
+    t = np.arange(4*rate) / rate
+    phase = 2*np.pi*t
+    shaft = 26*phase + .11*np.sin(1.75*phase) + .055*band(t, 3, 1.8)
+    stroke = (.5 + .5*np.cos(shaft))**4
+    block = .56*np.sin(3*shaft) + .36*np.sin(4*shaft+.5) + .26*np.sin(7*shaft)
+    block += .40*band(t, 97, 37) + .22*band(t, 230, 101)
+    cutter = .11*band(t, 640, 320) + .055*band(t, 1880, 790)
+    teeth = (.5 + .5*np.cos(phase*6 + .12*np.sin(phase*2)))**6
+    engine = block*(.72 + .55*stroke) + cutter*(.65 + 2.1*teeth + stroke)
+    save("cleaner", normalise(np.tanh(engine), .88))
+
+
 machine_room()
 footsteps()
 effects()
@@ -466,3 +481,5 @@ squelches()
 
 # Keep the original sound set reproducible when adding shorter and longer lift journeys.
 lift_motors((30, 45, 53, 173))
+lift_motors((23, 38, 68, 105, 150))
+cleaner_engine()

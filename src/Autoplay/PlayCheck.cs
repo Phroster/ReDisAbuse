@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using DTC.Core.Gaming;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Disabuse;
@@ -9,7 +10,7 @@ namespace Disabuse;
 /// </summary>
 internal static class PlayCheck
 {
-    public static void Run(string path, bool autoPlay, Cheats cheats, bool levelTwo)
+    public static void Run(string path, bool autoPlay, Cheats cheats, LevelMap startLevel)
     {
         CheckMirroredCrop();
         CheckDifficulty();
@@ -20,7 +21,7 @@ internal static class PlayCheck
         CheckWeaponSounds();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats,
-            startLevel: autoPlay && levelTwo ? FactoryArt.LevelTwo : FactoryArt.Campaign);
+            startLevel: autoPlay ? startLevel ?? FactoryArt.Campaign : FactoryArt.Campaign);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
         bool stream = path != null && Environment.GetCommandLineArgs().Contains("--stream");
         using var output = path == null ? null : stream ? Console.OpenStandardOutput() : File.Create(path);
@@ -72,6 +73,8 @@ internal static class PlayCheck
                 cues?.WriteLine(FormattableString.Invariant($"{recordingTick} field {game.FieldHum.Pan} {game.FieldHum.Volume}"));
             if (game.FanWhirr.Volume > 0)
                 cues?.WriteLine(FormattableString.Invariant($"{recordingTick} fan {game.FanWhirr.Pan} {game.FanWhirr.Volume} {game.FanWhirr.Pitch}"));
+            if (game.CleanerEngine.Volume > 0)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} cleaner {game.CleanerEngine.Pan} {game.CleanerEngine.Volume} {game.CleanerEngine.Pitch}"));
             if (game.Breathing.Volume > 0)
                 cues?.WriteLine(FormattableString.Invariant($"{recordingTick} breath {game.Breathing.Pan} {game.Breathing.Volume}"));
             if (game.SpeedMotor.Volume > 0)
@@ -133,6 +136,14 @@ internal static class PlayCheck
             if (cheats.Invincible && game.Health != Factory.MaxHealth)
                 throw new InvalidOperationException("Lost health with IDDQD enabled.");
             var loadout = game.Weapons;
+            if (!autoPlay && path == null)
+            {
+                game.SetGamepadKey(Key.Enter, true);
+                game.SetGamepadKey(Key.Enter, false);
+                Advance();
+                if (!game.Melting || game.Level != FactoryArt.LevelTwo)
+                    throw new InvalidOperationException("Gamepad confirm didn't advance the score report.");
+            }
             FinishReport();
             if (game.AutoPlaying != autoPlay || game.Level != FactoryArt.LevelTwo || game.Melting)
                 throw new InvalidOperationException("Level 1 did not lead into Level 2.");
@@ -140,12 +151,23 @@ internal static class PlayCheck
                 throw new InvalidOperationException("Level 2 lost the loadout or duplicated the speed pickup.");
         }
 
-        if (autoPlay)
+        if (autoPlay && game.Level == FactoryArt.LevelTwo)
         {
             PlayToExit();
             if (!game.Won || game.Transfers != 4)
                 throw new InvalidOperationException($"Level 2 ended at {game.X:F0},{game.Y:F0} with {game.Health} HP on tick {game.Tick}.");
             Console.WriteLine($"Autoplay cleared Level 2 in {game.Tick} ticks with {game.Health} health and {game.Transfers} transfers.");
+            var loadout = game.Weapons;
+            FinishReport();
+            if (game.Level != FactoryArt.LevelThree || game.Weapons != loadout || game.Melting || !game.AutoPlaying)
+                throw new InvalidOperationException("Level 2 did not carry the weapons into Level 3.");
+        }
+        if (autoPlay)
+        {
+            PlayToExit();
+            if (!game.Won || game.Transfers != 3 || game.Devices.Secrets() != (2, 2))
+                throw new InvalidOperationException($"Level 3 ended at {game.X:F0},{game.Y:F0} with {game.Health} HP and secrets {game.Devices.Secrets()} on tick {game.Tick}.");
+            Console.WriteLine($"Autoplay cleared Level 3 in {game.Tick} ticks with {game.Health} health and {game.Transfers} transfers.");
             FinishReport();
         }
         else
@@ -164,11 +186,13 @@ internal static class PlayCheck
             if (!game.Grounded || Math.Abs(game.Y - landing) > 5)
                 throw new InvalidOperationException("Could not climb back to the first save station.");
             Tap(Key.Escape);
+            Tap(Key.Y);
+            if (!game.OnTitle) throw new InvalidOperationException("Quit did not return to the title.");
         }
         if (stream) File.WriteAllText(path + ".frames", recordingTick.ToString());
         if (game.Ended || game.Melting || !game.AutoPlaying || game.Level != FactoryArt.Campaign)
             throw new InvalidOperationException("The level report did not return to the demo.");
-        Tap(Key.R);
+        if (autoPlay) Tap(Key.R);
         if (!game.OnTitle) throw new InvalidOperationException("Demo did not return to the menu.");
         Tap(Key.Enter);
         if (game.AutoPlaying || game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
@@ -183,6 +207,12 @@ internal static class PlayCheck
     {
         using var game = new Factory(false, seed: 0);
         game.Weapons.Refill();
+        game.SetGamepadKey(Key.LeftShift, true);
+        game.SetGamepadKey(Key.LeftShift, false);
+        if (game.Weapons.Selected != PickupKind.Firebombs) throw new InvalidOperationException("Left bumper didn't cycle back.");
+        game.SetGamepadKey(Key.RightShift, true);
+        game.SetGamepadKey(Key.RightShift, false);
+        if (game.Weapons.Selected != PickupKind.Bullets) throw new InvalidOperationException("Right bumper didn't cycle forward.");
         var sounds = new List<string>();
         game.SoundPlayed += (name, _, _, _) => sounds.Add(name);
         foreach (var kind in Weapons.Slots)
@@ -302,7 +332,15 @@ internal static class PlayCheck
         Wait(230);
         if (!game.Training || game.Health != Factory.MaxHealth || game.Death != null)
             throw new InvalidOperationException("Training death did not restart the course.");
+        int tick = game.Tick;
         Tap(Key.Escape);
+        Wait(30);
+        Tap(Key.Enter);
+        if (game.Paused || !game.Training || game.Tick != tick)
+            throw new InvalidOperationException("Quit prompt should freeze play and default to Resume.");
+        Tap(Key.Escape);
+        Tap(Key.Right);
+        Tap(Key.Enter);
         if (!game.OnTitle || game.Training) throw new InvalidOperationException("Training escape failed.");
         game.SetGamepadKey(Key.Down, true);
         game.SetGamepadKey(Key.Down, false);
@@ -335,6 +373,21 @@ internal static class PlayCheck
             if (game.Grounded) throw new InvalidOperationException("Gamepad jump failed.");
             Wait(50);
         }
+        game.SetGamepadKey(Key.Right, true);
+        game.SetGamepadKey(Key.LeftCtrl, true);
+        game.SetGamepadAim(new Vector2(-0.8f, -0.6f));
+        Wait(2);
+        var pose = new PlayerPose(game);
+        var sight = new Vector2(pose.Crosshair.X + (int)game.Camera, pose.Crosshair.Y + (int)game.CameraY) - pose.Tip;
+        if (game.Facing != 1 || game.Shots.Count != 1 || game.Shots[0].DirectionX >= 0 ||
+            Vector2.Dot(Vector2.Normalize(sight), pose.AimDirection(game)) < 0.999f)
+            throw new InvalidOperationException("Running right while aiming and firing up-left failed.");
+        game.SetGamepadKey(Key.LeftCtrl, false);
+        game.SetGamepadKey(Key.Right, false);
+        var bearing = game.StickAim;
+        game.SetGamepadAim(Vector2.Normalize(bearing + new Vector2(0, 0.005f)));
+        game.SetGamepadAim(Vector2.Zero);
+        if (game.StickAim != bearing) throw new InvalidOperationException("Stick noise or release changed aim.");
         RunTo(375);
         Tap(Key.W);
         RunTo(875);
@@ -436,10 +489,21 @@ internal static class PlayCheck
         if (game.OnTitle || !game.AutoPlaying || game.Difficulty != Difficulty.Normal)
             throw new InvalidOperationException("Idle title did not start a Normal demo.");
 
+        Tap(Key.Escape);
+        Tap(Key.Up);
+        Tap(Key.Enter);
+        game.CopyFrame(pixels);
+        Tap(Key.Escape);
+        if (!game.OnTitle) throw new InvalidOperationException("Closing About should return to the title.");
+        Tap(Key.Down);
+
         foreach (var (setting, damage) in new[] { (Difficulty.Normal, 10), (Difficulty.Easy, 5), (Difficulty.Hard, 15) })
         {
-            if (!game.AutoPlaying) Tap(Key.Escape);
-            Tap(Key.Space);
+            if (!game.OnTitle)
+            {
+                Tap(Key.Escape);
+                Tap(Key.Y);
+            }
             if (setting != Difficulty.Normal) Tap(Key.Left);
             Wait(601);
             if (!game.OnTitle) throw new InvalidOperationException("Demo interrupted difficulty selection.");

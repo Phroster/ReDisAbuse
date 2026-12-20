@@ -103,13 +103,13 @@ internal static class TrainingCourse
                 (3, "PRESS DOWN AT THE SWITCH"),
             < 1090 => (3, "GO THROUGH THE OPEN DOOR"),
             < 1260 => (4, "WALK OVER THE AMMO TO LOAD YOUR GUN"),
-            < 1720 when game.Ants[0].Health > 0 => (5, pad ? "HOLD THE WEST BUTTON TO FIRE" : "AIM WITH THE MOUSE / LEFT CLICK TO FIRE"),
+            < 1720 when game.Ants[0].Health > 0 => (5, pad ? "RIGHT STICK TO AIM / R2 OR RT TO FIRE" : "AIM WITH THE MOUSE / LEFT CLICK TO FIRE"),
             < 2220 => (6, "PRESS DOWN IN THE BLUE PORTAL"),
             < 2530 => (7, "PICK UP THE ROCKETS"),
-            < 3170 => (8, pad ? "FIRE / LEFT BUMPER CHANGES WEAPON" : "FIRE AT THE ANTS / WHEEL CHANGES WEAPON"),
+            < 3170 => (8, pad ? "FIRE / BUMPERS CHANGE WEAPON" : "FIRE AT THE ANTS / WHEEL CHANGES WEAPON"),
             < 3450 when !game.HasSpeed => (9, "PICK UP THE LIGHTNING BOLT"),
             < 4520 when game.SpeedActive => (10, "SUPER SPEED / RELEASE TO SLOW DOWN"),
-            < 4520 when game.HasSpeed => (10, pad ? "HOLD THE EAST BUTTON TO RUN" : "DOUBLE TAP RIGHT OR D / HOLD TO RUN"),
+            < 4520 when game.HasSpeed => (10, pad ? "HOLD L2 OR LT TO RUN" : "DOUBLE TAP RIGHT OR D / HOLD TO RUN"),
             _ => (11, "PRESS DOWN AT THE EXIT")
         };
         var target = step switch
