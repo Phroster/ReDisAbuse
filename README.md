@@ -15,7 +15,7 @@ I may have got a bit carried away with the explosions.
 
 ![The lights turn red and the floor explodes beneath the player and a pack of ants](img/floor.webp)
 
-[Watch the full Level 1 playthrough on YouTube](https://youtu.be/uTkGE_YHzrs) · All five secrets · 1080p60
+[Watch the full playthrough on YouTube](https://youtu.be/xIJNhxHD84s) · All three levels · All seven secrets · 1080p60
 
 ## Well, that escalated quickly
 
@@ -65,7 +65,7 @@ Leave less than two seconds between letters. You'll hear a confirmation on the l
 
 </details>
 
-I spent hours watching *Golden Axe* in the arcade. That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play the whole level for you. It'll even show you where all five secrets are hidden.
+I spent hours watching *Golden Axe* in the arcade. That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play through all three levels for you. It'll even show you where all seven secrets are hidden.
 
 For the full effect, leave the CRT scanlines on and watch the title carefully. Every so often the **DIS** disappears for a couple of frames.
 
