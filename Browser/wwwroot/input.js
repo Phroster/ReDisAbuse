@@ -42,9 +42,31 @@ export function controls(game, canvas) {
     for (const event of ['pointermove','pointerdown','pointerup','pointercancel'])
         canvas.addEventListener(event, pointer);
     canvas.oncontextmenu = e => e.preventDefault();
+
+    // A trackpad swipe sends a stream of pixel deltas, including momentum after release.
+    // Count one notch per swipe, while allowing successive full wheel clicks.
+    let pixels = 0, lastScroll = 0;
     canvas.addEventListener('wheel', e => {
+        if (e.ctrlKey) return;
         e.preventDefault();
-        game.Wheel(-Math.sign(e.deltaY));
+        const mode = e.deltaMode;
+        const dy = e.deltaY;
+        if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+        if (mode !== WheelEvent.DOM_DELTA_PIXEL) {
+            pixels = 0;
+            game.Wheel(mode === WheelEvent.DOM_DELTA_LINE ? -dy / 3 : -Math.sign(dy));
+            return;
+        }
+
+        const notch = 100;
+        if (e.timeStamp - lastScroll > 160 || pixels * dy < 0) pixels = 0;
+        lastScroll = e.timeStamp;
+        if (Math.abs(pixels) >= notch) {
+            if (Math.abs(dy) >= notch) game.Wheel(-Math.sign(dy));
+            return;
+        }
+        pixels += dy;
+        if (Math.abs(pixels) >= notch) game.Wheel(-Math.sign(pixels));
     }, {passive:false});
 
     function button(name, down) {
