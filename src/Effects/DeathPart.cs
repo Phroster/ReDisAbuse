@@ -32,13 +32,18 @@ internal sealed class DeathPart
     }
 
     public DeathPart(SpriteFragment fragment, Vector2 position, Vector2 velocity, int age, int spin)
+        : this(fragment.Frames, position, velocity, spin, age)
     {
-        m_normal = fragment.Frames;
         m_effect = fragment.Effect;
-        m_splitAge = age;
-        m_radius = m_normal[0].Height / 2;
+    }
+
+    public DeathPart(Sprite[] frames, Vector2 position, Vector2 velocity, int spin, int splitAge = 1)
+    {
+        m_normal = frames;
+        m_radius = frames[0].Height / 2;
         m_position = position;
         m_velocity = velocity;
+        m_splitAge = splitAge;
         m_spin = spin;
     }
 

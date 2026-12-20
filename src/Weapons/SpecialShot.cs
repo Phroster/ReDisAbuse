@@ -169,7 +169,8 @@ internal sealed class SpecialShot
             if (!robot.Active) continue;
             float distance = robot.Contains(X, Y) ? 0 : Vector2.Distance(m_position, new Vector2(robot.X, robot.CentreY));
             if (distance < radius && (distance == 0 || game.ClearPath(X, Y, robot.X, robot.CentreY)))
-                robot.Damage(game, (int)(Damage * (1 - distance / radius)));
+                robot.Damage(game, (int)(Damage * (1 - distance / radius)), X, Y,
+                    distance == 0 ? m_velocity : new Vector2(robot.X - X, robot.CentreY - Y));
         }
         foreach (var rock in game.Devices.Rocks)
         {

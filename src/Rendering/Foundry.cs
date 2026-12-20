@@ -96,9 +96,22 @@ internal sealed class Foundry
             };
             if (sprite == null) continue;
             int top = obj.Y - sprite.Height + 2;
-            if (obj.Kind != "TELE_BEAM")
-                m_occlusion.AddFixture(sprite, obj.X - (obj.Direction < 0 ? sprite.Width - sprite.Anchor : sprite.Anchor), top);
-            sprite.DrawFigure(frame, u, top - y, obj.Direction < 0);
+            bool flip = obj.Direction < 0;
+            int left = obj.X - (flip ? sprite.Width - sprite.Anchor : sprite.Anchor);
+            if (obj.Kind != "TELE_BEAM") m_occlusion.AddFixture(sprite, left, top);
+            int stepAlpha = 255;
+            if (obj.Kind == "STEP")
+            {
+                int age = game.Devices.SwitchAge(Map.Linked(obj), game.Tick);
+                if (age is >= 0 and < TransportBeam.StepTicks)
+                {
+                    float phase = age / (float)TransportBeam.StepTicks;
+                    Lighting.AddBeam(new TransportBeam(sprite, left, top, flip, phase), fixture: true);
+                    // The deck supports the player immediately. Keep its outline visible.
+                    stepAlpha = 110 + (int)(145 * phase);
+                }
+            }
+            sprite.Draw(frame, left - x, top - y, flip, opacity: stepAlpha);
             if (obj.Kind != "RESTART_POSITION") continue;
             ScanHand(frame, u - sprite.Anchor + 14, top - y + 44, (game.Tick + obj.X) % 300);
 

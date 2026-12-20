@@ -34,6 +34,7 @@ internal sealed class Factory : IGameSession
     private readonly Predicate<LandingDust> m_dustExpired;
     private readonly Predicate<SmokePuff> m_smokeExpired;
     private readonly Predicate<SparkBurst> m_sparksExpired;
+    private readonly Predicate<ArmourShard> m_updateArmour;
     private readonly Predicate<WallDebris> m_updateDebris;
     private readonly Predicate<RockFragment> m_updateFragment;
     private int m_messageTick;
@@ -133,6 +134,7 @@ internal sealed class Factory : IGameSession
     public List<LandingDust> Dust { get; } = [];
     public BootTracks Tracks { get; private set; }
     public List<SmokePuff> Smoke { get; } = [];
+    public List<ArmourShard> Armour { get; } = [];
     public List<WallDebris> Debris { get; } = [];
     public List<SparkBurst> Sparks { get; } = [];
     public WallBlood WallBlood { get; private set; }
@@ -153,6 +155,7 @@ internal sealed class Factory : IGameSession
         m_dustExpired = p => Tick - p.Tick >= LandingDust.Lifetime;
         m_smokeExpired = p => Tick - p.Tick >= p.Lifetime;
         m_sparksExpired = burst => burst.Expired(Tick);
+        m_updateArmour = shard => !shard.Update(this);
         m_updateDebris = burst => !burst.Update(Devices);
         m_updateFragment = piece => !piece.Update(this);
         m_audio = sound ? GameAudio.TryOpen() : null;
@@ -198,7 +201,7 @@ internal sealed class Factory : IGameSession
         SoundPlayed?.Invoke(name, pan, volume, pitch);
     }
 
-    public bool RollAntBurst() => m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
+    public bool RollAntBurst() => Training || m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
 
     public void AntCall(Ant ant, bool dying = false)
     {
@@ -473,6 +476,7 @@ internal sealed class Factory : IGameSession
         foreach (var ant in Ants) ant.PrepareJump(Ants);
         Smoke.Clear();
         Strands.Clear();
+        Armour.Clear();
         Debris.Clear();
         Sparks.Clear();
         Shots.Clear();
@@ -767,6 +771,7 @@ internal sealed class Factory : IGameSession
         }
         foreach (var robot in Devices.Robots) robot.Update(this);
         if (!Ended) UpdateTurrets();
+        Armour.RemoveAll(m_updateArmour);
         Debris.RemoveAll(m_updateDebris);
         foreach (var pickup in Devices.Pickups) pickup.Update(this);
         UpdateShots();
@@ -1114,15 +1119,16 @@ internal sealed class Factory : IGameSession
             if (Fits((int)pushed, (int)Y)) X = pushed;
         }
 
-        // Fast power advances the player twice. The lift and the rest of the room
-        // still advance once, so only the first pass crosses a moving deck.
-        MoveBody(previousY, true);
-        if (SpeedActive) MoveBody(Y, false);
+        // Sprint in two short horizontal steps so ramps and walls still catch
+        // the boots. Gravity, jump buffering and landing run once per tick.
+        double previousX = X;
+        MoveHorizontal();
+        if (SpeedActive) MoveHorizontal();
+        MoveVertical(previousX, previousY);
     }
 
-    private void MoveBody(double previousY, bool firstPass)
+    private void MoveHorizontal()
     {
-        double previousX = X;
         int nextX = (int)(X + m_speed);
         int feet = (int)Y;
         // Leave room for the extended arm against a wall without widening
@@ -1149,7 +1155,10 @@ internal sealed class Factory : IGameSession
             }
         }
         else m_speed = 0;
+    }
 
+    private void MoveVertical(double previousX, double previousY)
+    {
         if (Grounded) m_grace = 6;
         if (m_jump > 0 && m_grace > 0)
         {
@@ -1177,7 +1186,7 @@ internal sealed class Factory : IGameSession
         // pass the boots even before the player starts falling.
         foreach (var lift in Devices.Lifts)
         {
-            int delta = firstPass ? lift.DeltaY : 0;
+            int delta = lift.DeltaY;
             // The last short lift is 120 pixels above its pit. At the apex
             // of a normal jump the boot inset just overlaps its front lip.
             bool atLip = Level == LevelTwo && m_rise is >= 0 and < 1 && previousY <= lift.Y + BootInset;

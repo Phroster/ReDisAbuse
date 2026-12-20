@@ -49,6 +49,7 @@ internal sealed class FactoryView
         foreach (var robot in game.Devices.Robots)
             if (robot.X - c > -160 && robot.X - c < Width + 160 && robot.Y - cy is > -120 and < Height + 144)
                 robot.AddFigure(lighting);
+        foreach (var shard in game.Armour) shard.AddFigure(lighting, c, cy);
         int px = (int)game.X - c, py = (int)game.Y - cy;
         var pose = game.PlayerVisible ? new PlayerPose(game) : default;
         if (game.PlayerVisible)

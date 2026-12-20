@@ -76,7 +76,7 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 [Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Level 1 guide and secrets](GUIDE.md)
 
-**Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+**Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for ten seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
 
 **Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal. Grab the lightning bolt after the rocket range and try sprinting to the exit. Your campaign checkpoint stays intact.
 

@@ -65,13 +65,14 @@ internal sealed class TitleScreen
         }
     }
 
-    private const int TitleFade = 45, MenuStart = TitleFade + 2 * 60, MenuFade = 30;
+    private const int TitleFade = 45, MenuStart = TitleFade + 3 * 60, MenuFade = 30;
+    private const int DemoStart = 10 * 60;
     private const int GlitchLead = 9;
     private int GlitchPhase => m_age - (m_age < 280 ? 139 : 357);
 
     public bool Advance(Factory game)
     {
-        m_age = (m_age + 1) % 480;
+        m_age = (m_age + 1) % DemoStart;
         if (GlitchPhase == -GlitchLead)
             game.Play("glitch", 0.55f, game.Camera + Width * 0.30);
         return m_age == 0 && !Menu.Active;

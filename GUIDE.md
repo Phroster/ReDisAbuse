@@ -8,7 +8,7 @@ Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-scree
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
-Leave the title alone for eight seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
+Leave the title alone for ten seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
 
 ## Training
 

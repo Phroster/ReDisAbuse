@@ -15,6 +15,7 @@ internal static class PlayCheck
         CheckDifficulty();
         CheckTraining();
         CheckStrandLifetime();
+        CheckArmour();
         CheckAntVoices();
         CheckWeaponSounds();
         // Use the same ambush order for repeatable traversals and captures.
@@ -215,6 +216,31 @@ internal static class PlayCheck
         if (pitches[^1] != 1) throw new InvalidOperationException("Save confirmation pitch changed.");
     }
 
+    private static void CheckArmour()
+    {
+        using var game = new Factory(false, seed: 0, startLevel: FactoryArt.LevelTwo);
+        using var scope = new FactoryArt.MapScope(game);
+        Check(game.Devices.Robots.First(r => !r.IsCleaner && r.Active));
+        Check(game.Devices.Robots.First(r => r.IsCleaner && r.Active));
+
+        void Check(FactoryRobot robot)
+        {
+            int health = robot.Health;
+            void Hit(int damage) => robot.Damage(game, damage, robot.X, robot.CentreY, System.Numerics.Vector2.UnitX);
+
+            Hit(1);
+            if (game.Armour.Count != 1) throw new InvalidOperationException("Expected one armour chip.");
+            Hit((health + 1) / 2 - 1);
+            if (game.Armour.Count != 4) throw new InvalidOperationException("Expected two chips and two plates.");
+            Hit(health);
+            int count = game.Armour.Count;
+            Hit(health);
+            if (count <= 5 || game.Armour.Count != count) throw new InvalidOperationException("Expected one final burst.");
+            for (int i = 0; i < 5 * 60; i++) game.Armour.RemoveAll(shard => !shard.Update(game));
+            if (game.Armour.Count != 0) throw new InvalidOperationException("Armour failed to expire.");
+        }
+    }
+
     private static void CheckStrandLifetime()
     {
         using var game = new Factory(false, seed: 0);
@@ -269,7 +295,7 @@ internal static class PlayCheck
         }
 
         game.ShowTitle();
-        Wait(210);
+        Wait(255);
         game.Pointer(100, Factory.Width == Factory.StandardWidth ? 414 : 438, true, false, true);
         if (!game.Training) throw new InvalidOperationException("Training click failed.");
         game.HurtPlayer(200);
@@ -320,6 +346,9 @@ internal static class PlayCheck
         Wait(95);
         game.ReleasePointer();
         if (game.Ammo >= ammo) throw new InvalidOperationException("Mouse fire failed.");
+        if (game.Strands.Count != 1 || !game.Ants.Any(a => a.Remains != null))
+            throw new InvalidOperationException("The first training ant should leave hanging guts.");
+        game.CopyFrame(pixels);
         RunTo(1990);
         Tap(Key.Down);
         Wait(100);
@@ -330,8 +359,26 @@ internal static class PlayCheck
         Wait(100);
         game.SetGamepadKey(Key.LeftCtrl, false);
         if (game.Rockets != 0) throw new InvalidOperationException("Sustained controller fire failed.");
+        if (game.Strands.Count < 2 || game.Strands.Count != game.Ants.Count(a => a.Remains != null))
+            throw new InvalidOperationException("Expected hanging guts from every training kill.");
         RunTo(3410);
         if (!game.HasSpeed || game.SpeedActive) throw new InvalidOperationException("Training speed pickup failed.");
+
+        (int Ticks, double Height) Jump()
+        {
+            double before = game.Y, peak = before;
+            Tap(Key.W);
+            int ticks = 0;
+            do
+            {
+                Wait(1);
+                peak = Math.Min(peak, game.Y);
+            } while (++ticks < 90 && !game.Grounded);
+            if (!game.Grounded) throw new InvalidOperationException("Training jump failed to land.");
+            return (ticks, before - peak);
+        }
+
+        var normal = Jump();
         double start = game.X;
         Tap(Key.Right);
         Wait(6);
@@ -339,6 +386,10 @@ internal static class PlayCheck
         Wait(45);
         if (!game.SpeedActive || game.X - start < 280)
             throw new InvalidOperationException("Double tap failed to start the training sprint.");
+        var sprint = Jump();
+        // The higher sprint jump clips the training ceiling a couple of ticks early.
+        if (normal.Ticks < 40 || sprint.Ticks < normal.Ticks - 4 || sprint.Height <= normal.Height)
+            throw new InvalidOperationException($"Unexpected training jumps. Normal {normal}, sprint {sprint}.");
         game.SetKey(Key.Right, false);
         if (game.SpeedActive) throw new InvalidOperationException("Releasing Right didn't stop the sprint.");
         RunTo(game.Devices.Exit.X);
@@ -370,16 +421,16 @@ internal static class PlayCheck
         var pixels = new int[Factory.Width * Factory.Height];
         game.CopyFrame(pixels);
         if (pixels.Any(p => (p & 0xffffff) != 0)) throw new InvalidOperationException("Title should start black.");
-        Wait(60);
+        Wait(225); // Title fade plus three seconds with the title alone.
         game.CopyFrame(pixels);
         int start = Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47);
         if (start >= 0 || pixels.All(p => (p & 0xffffff) == 0))
             throw new InvalidOperationException("Expected the title alone before the menu.");
-        Wait(150);
+        Wait(30);
         game.CopyFrame(pixels);
         if (Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47) < 0)
             throw new InvalidOperationException("Missing Start Game after fade.");
-        Wait(269);
+        Wait(344);
         if (!game.OnTitle) throw new InvalidOperationException("Early demo.");
         Wait(1);
         if (game.OnTitle || !game.AutoPlaying || game.Difficulty != Difficulty.Normal)
@@ -390,7 +441,7 @@ internal static class PlayCheck
             if (!game.AutoPlaying) Tap(Key.Escape);
             Tap(Key.Space);
             if (setting != Difficulty.Normal) Tap(Key.Left);
-            Wait(481);
+            Wait(601);
             if (!game.OnTitle) throw new InvalidOperationException("Demo interrupted difficulty selection.");
             Tap(Key.Enter);
             if (game.OnTitle || game.AutoPlaying || game.Difficulty != setting || game.Health != Factory.MaxHealth)
