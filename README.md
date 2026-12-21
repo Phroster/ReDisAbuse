@@ -101,6 +101,8 @@ Easy halves incoming damage and gives breakable walls a brief glint. Normal keep
 | Toggle CRT | F2 |
 | Full screen | Alt+Enter or Command+Enter on Mac |
 
+**Windows touchpad tip.** If the crosshair briefly stops moving after you press a key, try setting **Touchpad sensitivity** to **Most sensitive** in Windows Settings or use an external mouse.
+
 On a controller, move with the left stick or D-pad and **aim with the right stick**. Release the stick to keep aiming in that direction, even when you turn around. Hold **R2 / RT** or the west button (Square on PlayStation, X on Xbox) to fire. Use **L1 / LB** for the previous weapon and **R1 / RB** for the next.
 
 Once you've collected the lightning bolt, hold **L2 / LT** or the east button to sprint. Use the north or south button to jump, Down to interact and Start to pause. Press **✕ on PlayStation, A on Xbox or Enter** to skip the end-of-level tally and continue.
