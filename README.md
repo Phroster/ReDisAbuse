@@ -50,7 +50,6 @@ These played wrongly and are fixed:
 - **The songs were one off.** Training played Level 1's song, Level 1 played another level's, and Level 2 had one of its own.
 - **Scratches made you cry out.** Small hits are now silent, as in the original.
 - **Each ant screamed only once.** Now they scream when they first see you, and again when they find you after losing you.
-- **Chain reactions made a single boom.** Now the explosions overlap as the sections go up.
 
 ### The original music
 
