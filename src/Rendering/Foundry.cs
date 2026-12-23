@@ -66,11 +66,10 @@ internal sealed class Foundry
         DrawDust(frame, game.Tick, game.Camera, game.CameraY);
         foreach (var gun in game.Devices.Turrets)
         {
-            if (gun.Health <= 0) continue;
-            var sprite = gun.Image;
-            int left = gun.X - sprite.Anchor, top = gun.Y - sprite.Height / 2;
-            m_occlusion.AddFixture(sprite, left, top);
-            sprite.Draw(frame, left - x, top - y);
+            if (gun.Wreck?.Socket is not { } socket) continue;
+            int left = gun.X - socket.Anchor, top = gun.Y - socket.Height / 2;
+            m_occlusion.AddFixture(socket, left, top);
+            socket.Draw(frame, left - x, top - y);
         }
         foreach (var original in Map.Objects)
         {
@@ -84,7 +83,7 @@ internal sealed class Foundry
                 "SWITCH_DOOR" => m_gate[5 - game.Devices.Frame(obj)],
                 "TP_DOOR" => m_portal[game.Devices.Frame(obj)],
                 "SPRING" => Get(game.Devices.Frame(obj) > 0 ? "spri1" : "spri4"),
-                "PUSHER" => m_push[game.Tick / 4 % m_push.Length],
+                "PUSHER" => m_push[game.Devices.Blowing(obj) ? game.Tick / 4 % m_push.Length : 0],
                 "LAVA" => m_lava[game.Tick / 4 % m_lava.Length],
                 "INDICATOR" => Get(game.Devices.Enabled(Map.Linked(obj)) ? "indicator1" : "indicator0"),
                 "STEP" when game.Devices.Enabled(Map.Linked(obj)) => Get("step"),
@@ -96,9 +95,22 @@ internal sealed class Foundry
             };
             if (sprite == null) continue;
             int top = obj.Y - sprite.Height + 2;
-            if (obj.Kind != "TELE_BEAM")
-                m_occlusion.AddFixture(sprite, obj.X - (obj.Direction < 0 ? sprite.Width - sprite.Anchor : sprite.Anchor), top);
-            sprite.DrawFigure(frame, u, top - y, obj.Direction < 0);
+            bool flip = obj.Direction < 0;
+            int left = obj.X - (flip ? sprite.Width - sprite.Anchor : sprite.Anchor);
+            if (obj.Kind != "TELE_BEAM") m_occlusion.AddFixture(sprite, left, top);
+            int stepAlpha = 255;
+            if (obj.Kind == "STEP")
+            {
+                int age = game.Devices.SwitchAge(Map.Linked(obj), game.Tick);
+                if (age is >= 0 and < TransportBeam.StepTicks)
+                {
+                    float phase = age / (float)TransportBeam.StepTicks;
+                    Lighting.AddBeam(new TransportBeam(sprite, left, top, flip, phase), fixture: true);
+                    // The deck supports the player immediately. Keep its outline visible.
+                    stepAlpha = 110 + (int)(145 * phase);
+                }
+            }
+            sprite.Draw(frame, left - x, top - y, flip, opacity: stepAlpha);
             if (obj.Kind != "RESTART_POSITION") continue;
             ScanHand(frame, u - sprite.Anchor + 14, top - y + 44, (game.Tick + obj.X) % 300);
 

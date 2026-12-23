@@ -39,13 +39,17 @@ internal sealed class InstrumentBank
     private readonly Dictionary<int, Wave> m_waves = [];
     private readonly int[] m_waveStarts;
 
+    /// <summary>A web page can't open Windows' own file, so the player hands it over and it goes here.</summary>
+    public const string BrowserPath = "/instruments.dls";
+
     /// <summary>The Roland set that Windows uses to play MIDI files. Null on other systems.</summary>
     public static string SystemPath
     {
         get
         {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "gm.dls");
-            return OperatingSystem.IsWindows() && File.Exists(path) ? path : null;
+            string path = OperatingSystem.IsBrowser() ? BrowserPath :
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "gm.dls");
+            return (OperatingSystem.IsBrowser() || OperatingSystem.IsWindows()) && File.Exists(path) ? path : null;
         }
     }
 

@@ -7,6 +7,7 @@ namespace Disabuse;
 internal sealed class LevelMap
 {
     public const int TileWidth = 60, TileHeight = 30;
+    public int Number { get; set; }
     public int[][] Foreground { get; init; }
     public int[][] Background { get; init; }
     public int[] Scroll { get; init; }

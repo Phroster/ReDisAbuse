@@ -15,11 +15,14 @@ internal sealed class Program : Application
         if (args.Contains("--check"))
         {
             PlayCheck.Run(args.FirstOrDefault(arg => !arg.StartsWith("--")), args.Contains("--autoplay"),
-                Cheats.From(args), args.Contains("--level2"));
+                Cheats.From(args), StartLevel(args));
             return;
         }
         AppBuilder.Configure<Program>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
+
+    private static LevelMap StartLevel(string[] args) =>
+        args.Contains("--level3") ? FactoryArt.LevelThree : args.Contains("--level2") ? FactoryArt.LevelTwo : null;
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -33,12 +36,12 @@ internal sealed class Program : Application
             };
             string savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Disabuse", "level01.sav");
-            bool levelTwo = desktop.Args?.Contains("--level2") == true;
-            bool autoPlay = !levelTwo || desktop.Args?.Contains("--autoplay") == true;
+            var level = StartLevel(desktop.Args ?? []);
+            bool autoPlay = level == null || desktop.Args?.Contains("--autoplay") == true;
             var game = new Factory(desktop.Args?.Contains("--mute") != true, fireMode: mode, autoPlay: autoPlay,
-                cheats: Cheats.From(desktop.Args ?? []), savePath: savePath, startLevel: levelTwo ? FactoryArt.LevelTwo : null);
+                cheats: Cheats.From(desktop.Args ?? []), savePath: savePath, startLevel: level);
             if (!OriginalSounds.Available) game.Lock();
-            else if (!levelTwo) game.ShowTitle();
+            else if (level == null) game.ShowTitle();
             using var icon = typeof(Program).Assembly.GetManifestResourceStream("Disabuse.Assets.Disabuse.ico");
             var window = new PixelGameWindow(game, Factory.Width, Factory.Height, 2,
                 crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount)

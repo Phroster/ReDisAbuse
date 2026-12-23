@@ -1,23 +1,28 @@
-using Avalonia.Input;
 using DTC.Core.Gaming;
 using static Disabuse.Factory;
+using static Disabuse.MenuPanel;
 
 namespace Disabuse;
 
 internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
 {
-    private const int Orange = 0xff9c47, White = 0xfff4db;
     private static readonly int Left = Width / 32;
     private static readonly int Right = Width * 17 / 32;
-    private static readonly int Middle = Right - (Width == StandardWidth ? 84 : 108);
+    private static readonly int Middle = Right - (Width == StandardWidth ? 94 : 108);
     private static readonly int Row = Width == StandardWidth ? 310 : 326;
     private static readonly int StartY = Width == StandardWidth ? 374 : 398;
-    private enum Target { None, Previous, Next, Start, Training, Disc }
+    private const int AboutWidth = 94;
+    private static readonly int AboutX = Width - Left - AboutWidth, AboutY = StartY + 24;
+    private enum Target { None, Previous, Next, Start, Training, About, Disc }
+    private Target m_choice = Target.Start;
     private (int X, int Y)? m_pointer;
     public Difficulty Selected { get; private set; } = selection;
-    public bool Training { get; private set; }
+    public bool Training => m_choice == Target.Training;
+    public bool ShowingAbout { get; private set; }
     public bool Active { get; private set; }
     public void Activate() => Active = true;
+    /// <summary>The player pressed something, so the menu should click.</summary>
+    public event Action Pressed;
     public string Message { get; set; }
 
     /// <summary>Without the original disc, asking for it is all the menu can do.</summary>
@@ -26,6 +31,7 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
     private Target Hit(int x, int y)
     {
         if (Locked) return x >= Left - 6 && x <= Right && y >= Row - 30 && y < StartY + 70 ? Target.Disc : Target.None;
+        if (x >= AboutX && x < AboutX + AboutWidth && y >= AboutY && y < AboutY + 32) return Target.About;
         if (Math.Abs(y - Row) <= 22 && x >= 2 * Middle - Right && x <= Right)
             return x < Middle ? Target.Previous : Target.Next;
         if (x >= Left - 6 && x < Left + 234)
@@ -39,8 +45,13 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
     public bool Pointer(int x, int y, bool click)
     {
         m_pointer = (x, y);
+        if (ShowingAbout)
+        {
+            if (click && AboutPanel.Back(x, y)) CloseAbout();
+            return false;
+        }
         var target = Hit(x, y);
-        if (target is Target.Start or Target.Training) Training = target == Target.Training;
+        if (target is Target.Start or Target.Training or Target.About) m_choice = target;
         return click && Choose(target);
     }
 
@@ -48,9 +59,15 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
     {
         m_pointer = null;
         if (Locked) return Choose(key is Key.Enter or Key.Space ? Target.Disc : Target.None);
+        if (ShowingAbout)
+        {
+            if (key is Key.Escape or Key.Enter or Key.Space) CloseAbout();
+            return false;
+        }
         if (key is Key.Up or Key.Down or Key.W or Key.S)
         {
-            Training = !Training;
+            int step = key is Key.Up or Key.W ? 2 : 1;
+            m_choice = Target.Start + ((m_choice - Target.Start + step) % 3);
             Active = true;
             Message = null;
             return false;
@@ -59,9 +76,15 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
         {
             Key.Left or Key.A => Target.Previous,
             Key.Right or Key.D => Target.Next,
-            Key.Enter or Key.Space => Training ? Target.Training : Target.Start,
+            Key.Enter or Key.Space => m_choice,
             _ => Target.None
         });
+    }
+
+    private void CloseAbout()
+    {
+        ShowingAbout = false;
+        Pressed?.Invoke();
     }
 
     private bool Choose(Target target)
@@ -73,11 +96,9 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
             return false;
         }
         Message = null;
-        if (target is Target.Start or Target.Training)
-        {
-            Training = target == Target.Training;
-            return true;
-        }
+        if (target != Target.None) Pressed?.Invoke();
+        if (target is Target.Start or Target.Training) return true;
+        if (target == Target.About) ShowingAbout = true;
         if (target is Target.Previous or Target.Next)
             Selected = (Difficulty)(((int)Selected + (target == Target.Next ? 1 : 2)) % 3);
         return false;
@@ -85,6 +106,11 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
 
     public void Draw(PixelSurface f)
     {
+        if (ShowingAbout)
+        {
+            AboutPanel.Draw(f, m_pointer);
+            return;
+        }
         var hover = m_pointer is { } p ? Hit(p.X, p.Y) : Target.None;
         int edge = 2 * Middle - Right;
         for (int y = Row - 30; y < StartY + 70; y++)
@@ -97,15 +123,7 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
 
         if (Locked) DrawDiscPrompt();
         else DrawOptions();
-
-        if (m_pointer is { } cursor)
-        {
-            int x = cursor.X, y = cursor.Y;
-            f.Rect(x - 8, y - 1, 17, 3, 0x15100a);
-            f.Rect(x - 1, y - 8, 3, 17, 0x15100a);
-            f.Rect(x - 7, y, 15, 1, White);
-            f.Rect(x, y - 7, 1, 15, White);
-        }
+        Cursor(f, m_pointer);
 
         void DrawDiscPrompt()
         {
@@ -132,9 +150,10 @@ internal sealed class StartMenu(Difficulty selection, Action requestDisc = null)
                 _ => "STANDARD DAMAGE / NO WALL HINTS"
             };
             f.Text(Left, (Row + StartY) / 2 - 6, Message ?? hint, 2, 0xd1d2cf);
-            Arrow(Left + 7, StartY + (Training ? 40 : 0), 1, Target.None);
-            f.Text(Left + 28, StartY - 10, "START GAME", 4, !Training ? Orange : White);
+            if (m_choice != Target.About) Arrow(Left + 7, StartY + (Training ? 40 : 0), 1, Target.None);
+            f.Text(Left + 28, StartY - 10, "START GAME", 4, m_choice == Target.Start ? Orange : White);
             f.Text(Left + 28, StartY + 30, "TRAINING", 4, Training ? Orange : White);
+            Button(f, AboutX, AboutY, AboutWidth, "ABOUT", m_choice == Target.About);
         }
 
         void Arrow(int x, int y, int direction, Target target)

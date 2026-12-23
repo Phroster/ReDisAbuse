@@ -1,30 +1,39 @@
 # ReDisAbuse
 
-**No disc, no game.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** In this version all the sound and music comes from the original 1996 *Abuse* CD, and it won't start until you give it yours.
+**No disc, no game.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** You get Dean's levels, graphics and effects with the sound and music of the original 1996 *Abuse*. They come from your own CD, and the game won't start until you give it one.
 
-**[Download for Windows](https://github.com/Phroster/ReDisAbuse/releases/latest)** · Based on Disabuse 0.4
+Up to date with Dean's version of 21 December 2026: all three shareware levels, the new training course, twin-stick controllers and the browser version.
+
+## How it differs from Disabuse
+
+| | Disabuse | ReDisAbuse |
+| --- | --- | --- |
+| **To play** | Nothing else needed | You need an *Abuse* CD or an image of one |
+| **Sound effects** | New ones made for the remake | Only the originals, from your disc |
+| **Music** | A new factory soundscape | The original songs, from your disc |
+| **Levels, graphics, controls** | Dean's | The same |
+
+- **Every sound is original.** Dean's sounds are gone. Where the original was quiet, such as footsteps, this version is quiet too.
+- **Checked against the original scripts.** I compared each sound call in the CD's own scripts with this game. The background sounds of all three levels are back, along with the bubbling lava, the pulsing beam at the exit, the trap doors, the ants waiting on the ceiling, the sprint and the heartbeat when your health is low.
+- **The right song on each level.** The title, training and Level 1 have their own songs. Levels 2 and 3 keep the song that's playing, as in the DOS game.
+- **A built-in importer.** The game reads the disc image, unpacks it and converts everything itself. The files stay on your computer. The songs are MIDI scores, so they play with the instruments that come with Windows.
+
+Dean's enemies all fire the same kind of shot, so they share the original plasma sound. In the DOS game some of them had grenades and rockets.
+
+**This repository and its downloads contain no original sounds or music.**
 
 ## How to play
 
-1. Download the ZIP, extract it and run `Disabuse.exe`. There's nothing to install. The program isn't signed, so Windows may warn you the first time.
-2. Choose **Insert Disc**.
-3. Pick the `.iso` or `.bin` image of your *Abuse* CD. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the image onto the window.
+1. Start the game and choose **Insert Disc**.
+2. Pick the `.iso` or `.bin` image of your *Abuse* CD. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the image onto the window.
 
-It takes a few seconds and unlocks the game for good. You don't need the disc again unless a later version uses more of it.
+It takes a few seconds, and you only do it once. If a later version needs more from the disc, it asks again.
 
-**You need your own copy of the game.** This repository and its downloads contain no original sounds or music.
+**Get it.** The version described here is in the source code for now. [Build it](BUILD.md) with the .NET 8 SDK. The [latest Windows download](https://github.com/Phroster/ReDisAbuse/releases/latest) is older. It's based on Disabuse 0.4 and has two levels.
 
-## What's different from Dean's version
+**In a browser.** You can also [build the browser version](BUILD.md#play-in-a-browser). It asks for your disc image in the same way, and nothing leaves your computer. A web page can't use Windows' instruments by itself, so drop `gm.dls` from `Windows\System32\drivers` onto the game if you want the music.
 
-- **The game needs your disc.** Without it you get the title screen and nothing else.
-- **Only original sound effects.** Dean's sounds are gone. Weapons, ants, robots, doors, lifts and explosions use the sounds from your disc, at the volumes the DOS game used. Anything the original kept quiet, such as footsteps, is silent here too.
-- **Original music.** The title, the training course and both levels each play their own song. The disc holds MIDI scores rather than recordings, so the game plays them with the instruments that come with Windows.
-- **Missing sounds restored.** The background sounds placed around the original levels are back, along with the heartbeat when your health is low.
-- **A built-in importer.** The game reads the disc image, unpacks it and converts everything itself. The converted files stay on your computer, next to your saves.
-
-The graphics, levels and controls are the same as Dean's.
-
-I've only tested this on Windows. On Mac and Linux you can [build it from source](BUILD.md). The effects should work there, but the music needs Windows.
+I've only tested this on Windows. The effects should work on Mac and Linux, but the desktop version needs Windows for the music.
 
 I've offered the importer to Dean as a [pull request](https://github.com/deanthecoder/Disabuse/pull/1), where it's an option and Dean's own sounds stay. Dean wants to spend more time on the alpha before adding audio features.
 
@@ -42,22 +51,23 @@ The credits for Disabuse's artwork are in [Dean's readme below](#credits). The s
 *Everything below this line is Dean's own readme, unchanged. "I" means Dean, and the links lead to Dean's version of the game.*
 
 <p>
+  <a href="https://deanthecoder.github.io/Disabuse/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20in%20your%20browser-ff8426?style=flat" alt="Play Disabuse in your browser"></a>
   <a href="https://x.com/deanthecoder"><img src="https://img.shields.io/twitter/url/https/twitter.com/deanthecoder.svg?style=social&amp;label=Follow%20%40deanthecoder" alt="Follow @deanthecoder on X"></a>
   <a href="https://github.com/DeanTheCoder/Disabuse/stargazers"><img src="https://img.shields.io/github/stars/DeanTheCoder/Disabuse?style=social&amp;label=Star" alt="Star Disabuse on GitHub"></a>
   <a href="https://github.com/DeanTheCoder/Disabuse/releases"><img src="https://img.shields.io/badge/Releases-24292f?logo=github&amp;logoColor=white" alt="Disabuse releases"></a>
 </p>
 
-# Disabuse (Work in progress)
+# Disabuse
 
 **Remember running for your life with a horde of ants on the ceiling?**
 
-I'm rebuilding the shareware levels of *Abuse* in C# for Windows, Mac and Linux, using the original maps and pixel art. The first two levels are playable. Level 2 adds ladders, springs, cleaner robots and grenade-throwing juggernauts.
+I'm rebuilding the shareware levels of *Abuse* in C# using the original maps and pixel art. You can [play all three levels in your browser](https://deanthecoder.github.io/Disabuse/) or download the game for Windows, Mac and Linux. Level 2 introduces grenade-throwing juggernauts. In Level 3 you get to find out how long you can hold off a swarm of ants while the floor gives way beneath you.
 
 I may have got a bit carried away with the explosions.
 
 ![The lights turn red and the floor explodes beneath the player and a pack of ants](img/floor.webp)
 
-[Watch the full Level 1 playthrough on YouTube](https://youtu.be/uTkGE_YHzrs) · All five secrets · 1080p60
+[Watch the full playthrough on YouTube](https://youtu.be/xIJNhxHD84s) · All three levels · All seven secrets · 1080p60
 
 ## Well, that escalated quickly
 
@@ -107,7 +117,7 @@ Leave less than two seconds between letters. You'll hear a confirmation on the l
 
 </details>
 
-I spent hours watching *Golden Axe* in the arcade. That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play the whole level for you. It'll even show you where all five secrets are hidden.
+I spent hours watching *Golden Axe* in the arcade. That's why Disabuse has an **attract mode**. Leave it on the title screen and the computer will play through all three levels for you. It'll even show you where all seven secrets are hidden.
 
 For the full effect, leave the CRT scanlines on and watch the title carefully. Every so often the **DIS** disappears for a couple of frames.
 
@@ -117,11 +127,13 @@ I've also got a soft spot for the weapons in *Unreal Tournament*. I reckon a spi
 
 ## Play Disabuse
 
-[Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Level 1 guide and secrets](GUIDE.md)
+[Releases](https://github.com/DeanTheCoder/Disabuse/releases) · [Build from source](BUILD.md) · [Campaign guide and Level 1 secrets](GUIDE.md)
 
-**Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for eight seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+**[Play in your browser](https://deanthecoder.github.io/Disabuse/)** with a keyboard and mouse or a controller. Click **Play** to enable sound. Your checkpoints and difficulty are saved in this browser on this device.
 
-**Training** is a short, original practice course. Learn to jump, open a shutter, fight ants and use a portal. Grab the lightning bolt after the rocket range and try sprinting to the exit. Your campaign checkpoint stays intact.
+**Choose a difficulty with Left / Right or click the arrows.** Choose **Start Game** or **Training** with Up / Down, then press Enter or Space. You can also click either option. Leave the title alone for ten seconds and the demo takes over. Click or press a gameplay key during the demo to bring the menu back. Head left off the starting ledge to get into the factory.
+
+**Training** is a short, original practice course. Jump the barrier, open the shutter, climb the ladder and ride the lift down. Save at the hand scanner before taking on the ants. Try the portal and rocket range, then grab the lightning bolt and sprint to the exit. Your training checkpoint lasts for one run and leaves your campaign saves intact.
 
 Easy halves incoming damage and gives breakable walls a brief glint. Normal keeps the original balance. On Hard you take 50% more damage and enemies fire more often. The game remembers your last choice.
 
@@ -132,7 +144,7 @@ Easy halves incoming damage and gives breakable walls a brief glint. Normal keep
 | Climb a ladder | W / S or Up / Down, then move sideways to step off |
 | Ride a lift | Down / S at either stop, or Up / W to go back up |
 | Save, use a switch, teleporter or exit | Down or S |
-| Load last checkpoint / return to demo | F9 / Esc |
+| Load last checkpoint / confirm return to title | F9 / Esc |
 | Aim independently of movement | Move the mouse |
 | Previous / next weapon | Scroll up / down or press `,` / `.` (no Shift) |
 | Fire towards the crosshair | Left mouse button |
@@ -141,7 +153,11 @@ Easy halves incoming damage and gives breakable walls a brief glint. Normal keep
 | Toggle CRT | F2 |
 | Full screen | Alt+Enter or Command+Enter on Mac |
 
-The controller uses the D-pad or left stick, north or south to jump, Down to interact, west to shoot, left shoulder to cycle weapons and Start to pause. Hold the east button for super speed once you've picked it up.
+**Windows touchpad tip.** If the crosshair briefly stops moving after you press a key, try setting **Touchpad sensitivity** to **Most sensitive** in Windows Settings or use an external mouse.
+
+On a controller, move with the left stick or D-pad and **aim with the right stick**. Release the stick to keep aiming in that direction, even when you turn around. Hold **R2 / RT** or the west button (Square on PlayStation, X on Xbox) to fire. Use **L1 / LB** for the previous weapon and **R1 / RB** for the next.
+
+Once you've collected the lightning bolt, hold **L2 / LT** or the east button to sprint. Use the north or south button to jump, Down to interact and Start to pause. Press **✕ on PlayStation, A on Xbox or Enter** to skip the end-of-level tally and continue.
 
 Stand at a hand scanner and press **Down** or **S**. Two beeps confirm the save. If you die, the scanner rebuilds you with 100 health and the ammo you had when you saved. Each level has its own save. From the title or demo, **F9** loads the most recent one.
 
@@ -162,7 +178,7 @@ If macOS says Disabuse **is damaged** or **will damage your computer**, don't ov
 - **Little touches around the factory.** Dust drifts through the light. The ventilation fans all turn at different speeds, and you can hear the difference as you walk past. When the floor gives way, the green strips turn red and alarm lights sweep across the walls.
 - **A new industrial soundtrack.** You can hear a lift whirring, the crackle of a nearby force field and, when things get desperate, your own breathing inside the helmet.
 - **A bit of a mess.** Blood runs down the walls and pools on the floor. Walk through it and you'll leave a trail. Puddles reflect the action and wet footprints dry behind you.
-- **A live demo.** Leave the game running and watch the computer play both levels. It finds the secrets in Level 1 and takes its weapons into Level 2.
+- **A live demo.** Leave the game running and watch the computer play all three levels. It finds the secrets in Level 1 and takes its weapons and ammo through the rest of the campaign.
 - **Widescreen and CRT scanlines.** You can see further down the corridors. I've also smoothed the diagonals on the ramps and added a little shading where the walls meet the floor.
 
 ## A bit of history
@@ -190,7 +206,6 @@ If you run past a vent and think *“Hang on, did the steam actually do that in 
 - **A suit upgrade, perhaps?** I liked the nanosuit in *Crysis*. Give me one rechargeable battery and a choice. Do I use it for extra armour, a burst of speed, or a few seconds of invisibility to sneak past the ants?
 - **Sound effects.** I'd like to revisit the weapons and explosions in particular. I want to feel a bit more of the blast when that floor goes up.
 - **A custom weapon.** I'm torn between that bouncing disc and something inspired by the *Unreal Tournament* Flak Cannon. There's a fairly obvious solution to that dilemma. :)
-- **More levels.** I'd like to add Level 3, then see if the computer can play through the whole shareware campaign in one go.
 
 ## Credits
 
@@ -200,7 +215,9 @@ Crack dot Com's [release statement](https://sources.debian.org/src/abuse/2.00-12
 
 - **Factory ambience** — [Construction site by newlocknew](https://freesound.org/people/newlocknew/sounds/880644/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). I slowed, filtered and crossfaded two excerpts over the turbine hum.
 - **Ant voices** — [CVLTIV8R’s alien vocal](https://freesound.org/people/CVLTIV8R/sounds/803951/) layered with Breviceps’ [attack snarl](https://freesound.org/people/Breviceps/sounds/466830/) and [dragon growls](https://freesound.org/people/Breviceps/sounds/479380/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Player death** — I mixed [julianmateo_’s explosion](https://freesound.org/people/julianmateo_/sounds/522696/) with [JarredGibb’s impact](https://freesound.org/people/JarredGibb/sounds/217284/), [gristi’s metal smash](https://freesound.org/people/gristi/sounds/562198/), [RoozyDB’s gib](https://freesound.org/people/RoozyDB/sounds/504629/) and [Ryanz-Official’s splatter](https://freesound.org/people/Ryanz-Official/sounds/646569/). [SamsterBirdies’ scrap metal](https://freesound.org/people/SamsterBirdies/sounds/587443/) is in the blast and the bits of armour hitting the floor ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Weapon sounds** — I layered [Kurt’s gunshots](https://opengameart.org/content/gunshots) with [Kenney’s sci-fi sounds](https://opengameart.org/content/sci-fi-sounds), [SpringySpringo’s reloads](https://opengameart.org/content/gun-reload-sounds) and [rubberduck’s sci-fi effects](https://opengameart.org/content/50-cc0-sci-fi-sfx) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Turrets** — I trimmed [qubodup’s Howitzer Artillery Gun Shot 03](https://freesound.org/people/qubodup/sounds/161341/) to half a second so the shots can overlap during a volley ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Collapsing floor** — [Astronomical Explosion by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/760509/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 I built Disabuse with some help from OpenAI Codex, often pulling in my hand-written code from my other projects to help build this new one.

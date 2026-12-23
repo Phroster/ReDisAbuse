@@ -49,7 +49,7 @@ internal sealed class PlasmaBolt
             if (Expired) return false;
             if (game.Devices.RobotAt(X, Y) is { } robot)
             {
-                robot.Damage(game, Damage);
+                robot.Damage(game, Damage, X, Y, m_direction);
                 ImpactNormal = -m_direction;
                 return false;
             }

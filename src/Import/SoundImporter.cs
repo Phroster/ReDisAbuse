@@ -22,6 +22,7 @@ internal static class SoundImporter
         ["antland"] = "aland01 aland01 aland01",
         ["antslash"] = "aslash01 aslash01",
         ["anthit"] = "ahit01 ahit01 ahit01",
+        ["scare"] = "amb10 amb10",
         ["antdeath"] = "adie05 poof05",
         ["bluedeath"] = "adie02 adie03 poof05",
         // Robots
@@ -31,6 +32,7 @@ internal static class SoundImporter
         ["pain"] = "plpain01 plpain02 plpain04 plpain10",
         ["death"] = "pldeth02 pldeth04 pldeth05 pldeth07",
         ["heartbeat"] = "speed02",
+        ["sprint"] = "speed02",
         ["ammo"] = "ammo01 ammo01",
         ["health"] = "health01",
         ["saved"] = "save05",
@@ -50,6 +52,10 @@ internal static class SoundImporter
         ["lift"] = "eleacc01",
         ["liftstop"] = "eledec01",
         ["field"] = "force01",
+        ["lava"] = "lava01 lava01 lava01",
+        // It pulses faster than the recording lasts, so four overlap
+        ["beam"] = "amb16 amb16 amb16 amb16",
+        ["button"] = "button02 button02",
         // The level report is new, so these are the original's bomb timer and menu button
         ["tally"] = "timerfst timerfst",
         ["tallylock"] = "button02 button02",
@@ -58,6 +64,9 @@ internal static class SoundImporter
         ["ambience_space"] = "ambcave1 ambcave1",
         ["ambience_cave"] = "ambcave4 ambcave4",
         ["ambience_scream"] = "scream03",
+        ["ambience_wail"] = "scream02",
+        ["ambience_hollow"] = "ambcave2",
+        ["ambience_drone"] = "amb13",
         ["ambience_deep"] = "amb11 amb11 amb11",
         ["ambience_appear"] = "amb16"
     };
@@ -65,14 +74,15 @@ internal static class SoundImporter
     /// <summary>Every effect in a complete import.</summary>
     public static IEnumerable<string> CueNames => Cues.Keys;
 
-    // From level_loaded in sfx.lsp. The engine plays the intro song itself.
+    // The program takes the song from the level's number, and ignores the list in sfx.lsp. The training
+    // level is number 00. Levels 02 and 03 aren't on its list, so they keep the song that's playing.
     private static readonly (string Cue, string Song)[] Songs =
-        [("song_title", "intro"), ("song_training", "abuse01"), ("song_one", "abuse02"), ("song_two", "abuse04")];
+        [("song_title", "intro"), ("song_training", "abuse00"), ("song_one", "abuse01")];
 
     /// <summary>Write the converted files to an empty folder. Returns whether that includes the music.</summary>
-    public static bool Import(string source, string output, IProgress<string> progress)
+    public static async Task<bool> Import(string source, string output, IProgress<string> progress)
     {
-        progress.Report("READING THE DISC");
+        await Report("READING THE DISC");
         var files = FindFiles(source);
         var sounds = Cues.Values.SelectMany(names => names.Split(' ')).Distinct().ToDictionary(name => name, name =>
             files.TryGetValue($"sfx/{name}.wav", out var load) ? Widen(load()) : throw new InvalidDataException($"No {name}.wav in {source}"));
@@ -90,10 +100,17 @@ internal static class SoundImporter
         var bank = new InstrumentBank(path);
         for (int i = 0; i < Songs.Length; i++)
         {
-            progress.Report($"RECORDING SONG {i + 1}/{Songs.Length}");
+            await Report($"RECORDING SONG {i + 1}/{Songs.Length}");
             SongRenderer.Render(files[$"music/{Songs[i].Song}.hmi"](), bank, Path.Combine(output, Songs[i].Cue + "-0.wav"));
         }
         return true;
+
+        async Task Report(string text)
+        {
+            progress.Report(text);
+            // A browser has one thread for everything. Give it a moment to draw the message.
+            if (OperatingSystem.IsBrowser()) await Task.Delay(100);
+        }
     }
 
     /// <summary>Find every file by its path on the original disc or in its archives.</summary>

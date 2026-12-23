@@ -1,5 +1,5 @@
-using Avalonia.Input;
 using DTC.Core.Gaming;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Disabuse;
@@ -9,17 +9,18 @@ namespace Disabuse;
 /// </summary>
 internal static class PlayCheck
 {
-    public static void Run(string path, bool autoPlay, Cheats cheats, bool levelTwo)
+    public static void Run(string path, bool autoPlay, Cheats cheats, LevelMap startLevel)
     {
         CheckMirroredCrop();
         CheckDifficulty();
         CheckTraining();
         CheckStrandLifetime();
         CheckLock();
+        CheckArmour();
         CheckWeaponSounds();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats,
-            startLevel: autoPlay && levelTwo ? FactoryArt.LevelTwo : FactoryArt.Campaign);
+            startLevel: autoPlay ? startLevel ?? FactoryArt.Campaign : FactoryArt.Campaign);
         int initialAmmo = cheats.FullAmmo ? Weapons.Capacity : 0;
         bool stream = path != null && Environment.GetCommandLineArgs().Contains("--stream");
         using var output = path == null ? null : stream ? Console.OpenStandardOutput() : File.Create(path);
@@ -130,6 +131,14 @@ internal static class PlayCheck
             if (cheats.Invincible && game.Health != Factory.MaxHealth)
                 throw new InvalidOperationException("Lost health with IDDQD enabled.");
             var loadout = game.Weapons;
+            if (!autoPlay && path == null)
+            {
+                game.SetGamepadKey(Key.Enter, true);
+                game.SetGamepadKey(Key.Enter, false);
+                Advance();
+                if (!game.Melting || game.Level != FactoryArt.LevelTwo)
+                    throw new InvalidOperationException("Gamepad confirm didn't advance the score report.");
+            }
             FinishReport();
             if (game.AutoPlaying != autoPlay || game.Level != FactoryArt.LevelTwo || game.Melting)
                 throw new InvalidOperationException("Level 1 did not lead into Level 2.");
@@ -137,12 +146,23 @@ internal static class PlayCheck
                 throw new InvalidOperationException("Level 2 lost the loadout or duplicated the speed pickup.");
         }
 
-        if (autoPlay)
+        if (autoPlay && game.Level == FactoryArt.LevelTwo)
         {
             PlayToExit();
             if (!game.Won || game.Transfers != 4)
                 throw new InvalidOperationException($"Level 2 ended at {game.X:F0},{game.Y:F0} with {game.Health} HP on tick {game.Tick}.");
             Console.WriteLine($"Autoplay cleared Level 2 in {game.Tick} ticks with {game.Health} health and {game.Transfers} transfers.");
+            var loadout = game.Weapons;
+            FinishReport();
+            if (game.Level != FactoryArt.LevelThree || game.Weapons != loadout || game.Melting || !game.AutoPlaying)
+                throw new InvalidOperationException("Level 2 did not carry the weapons into Level 3.");
+        }
+        if (autoPlay)
+        {
+            PlayToExit();
+            if (!game.Won || game.Transfers != 3 || game.Devices.Secrets() != (2, 2))
+                throw new InvalidOperationException($"Level 3 ended at {game.X:F0},{game.Y:F0} with {game.Health} HP and secrets {game.Devices.Secrets()} on tick {game.Tick}.");
+            Console.WriteLine($"Autoplay cleared Level 3 in {game.Tick} ticks with {game.Health} health and {game.Transfers} transfers.");
             FinishReport();
         }
         else
@@ -161,11 +181,13 @@ internal static class PlayCheck
             if (!game.Grounded || Math.Abs(game.Y - landing) > 5)
                 throw new InvalidOperationException("Could not climb back to the first save station.");
             Tap(Key.Escape);
+            Tap(Key.Y);
+            if (!game.OnTitle) throw new InvalidOperationException("Quit did not return to the title.");
         }
         if (stream) File.WriteAllText(path + ".frames", recordingTick.ToString());
         if (game.Ended || game.Melting || !game.AutoPlaying || game.Level != FactoryArt.Campaign)
             throw new InvalidOperationException("The level report did not return to the demo.");
-        Tap(Key.R);
+        if (autoPlay) Tap(Key.R);
         if (!game.OnTitle) throw new InvalidOperationException("Demo did not return to the menu.");
         Tap(Key.Enter);
         if (game.AutoPlaying || game.Ended || game.HasSpeed || game.Transfers != 0 || game.Health != Factory.MaxHealth || game.Ammo != initialAmmo ||
@@ -180,6 +202,12 @@ internal static class PlayCheck
     {
         using var game = new Factory(false, seed: 0);
         game.Weapons.Refill();
+        game.SetGamepadKey(Key.LeftShift, true);
+        game.SetGamepadKey(Key.LeftShift, false);
+        if (game.Weapons.Selected != PickupKind.Firebombs) throw new InvalidOperationException("Left bumper didn't cycle back.");
+        game.SetGamepadKey(Key.RightShift, true);
+        game.SetGamepadKey(Key.RightShift, false);
+        if (game.Weapons.Selected != PickupKind.Bullets) throw new InvalidOperationException("Right bumper didn't cycle forward.");
         var sounds = new List<string>();
         game.SoundPlayed += sounds.Add;
         foreach (var kind in Weapons.Slots)
@@ -218,6 +246,31 @@ internal static class PlayCheck
         if (!game.OnTitle || game.Tick != tick || requests != 2)
             throw new InvalidOperationException("The menu should only ask for the disc.");
         game.CopyFrame(new int[Factory.Width * Factory.Height]);
+    }
+
+    private static void CheckArmour()
+    {
+        using var game = new Factory(false, seed: 0, startLevel: FactoryArt.LevelTwo);
+        using var scope = new FactoryArt.MapScope(game);
+        Check(game.Devices.Robots.First(r => !r.IsCleaner && r.Active));
+        Check(game.Devices.Robots.First(r => r.IsCleaner && r.Active));
+
+        void Check(FactoryRobot robot)
+        {
+            int health = robot.Health;
+            void Hit(int damage) => robot.Damage(game, damage, robot.X, robot.CentreY, System.Numerics.Vector2.UnitX);
+
+            Hit(1);
+            if (game.Armour.Count != 1) throw new InvalidOperationException("Expected one armour chip.");
+            Hit((health + 1) / 2 - 1);
+            if (game.Armour.Count != 4) throw new InvalidOperationException("Expected two chips and two plates.");
+            Hit(health);
+            int count = game.Armour.Count;
+            Hit(health);
+            if (count <= 5 || game.Armour.Count != count) throw new InvalidOperationException("Expected one final burst.");
+            for (int i = 0; i < 5 * 60; i++) game.Armour.RemoveAll(shard => !shard.Update(game));
+            if (game.Armour.Count != 0) throw new InvalidOperationException("Armour failed to expire.");
+        }
     }
 
     private static void CheckStrandLifetime()
@@ -274,14 +327,22 @@ internal static class PlayCheck
         }
 
         game.ShowTitle();
-        Wait(210);
+        Wait(255);
         game.Pointer(100, Factory.Width == Factory.StandardWidth ? 414 : 438, true, false, true);
         if (!game.Training) throw new InvalidOperationException("Training click failed.");
         game.HurtPlayer(200);
         Wait(230);
         if (!game.Training || game.Health != Factory.MaxHealth || game.Death != null)
             throw new InvalidOperationException("Training death did not restart the course.");
+        int tick = game.Tick;
         Tap(Key.Escape);
+        Wait(30);
+        Tap(Key.Enter);
+        if (game.Paused || !game.Training || game.Tick != tick)
+            throw new InvalidOperationException("Quit prompt should freeze play and default to Resume.");
+        Tap(Key.Escape);
+        Tap(Key.Right);
+        Tap(Key.Enter);
         if (!game.OnTitle || game.Training) throw new InvalidOperationException("Training escape failed.");
         game.SetGamepadKey(Key.Down, true);
         game.SetGamepadKey(Key.Down, false);
@@ -314,29 +375,88 @@ internal static class PlayCheck
             if (game.Grounded) throw new InvalidOperationException("Gamepad jump failed.");
             Wait(50);
         }
+        game.SetGamepadKey(Key.Right, true);
+        game.SetGamepadKey(Key.LeftCtrl, true);
+        game.SetGamepadAim(new Vector2(-0.8f, -0.6f));
+        Wait(2);
+        var pose = new PlayerPose(game);
+        var sight = new Vector2(pose.Crosshair.X + (int)game.Camera, pose.Crosshair.Y + (int)game.CameraY) - pose.Tip;
+        if (game.Facing != 1 || game.Shots.Count != 1 || game.Shots[0].DirectionX >= 0 ||
+            Vector2.Dot(Vector2.Normalize(sight), pose.AimDirection(game)) < 0.999f)
+            throw new InvalidOperationException("Running right while aiming and firing up-left failed.");
+        game.SetGamepadKey(Key.LeftCtrl, false);
+        game.SetGamepadKey(Key.Right, false);
+        var bearing = game.StickAim;
+        game.SetGamepadAim(Vector2.Normalize(bearing + new Vector2(0, 0.005f)));
+        game.SetGamepadAim(Vector2.Zero);
+        if (game.StickAim != bearing) throw new InvalidOperationException("Stick noise or release changed aim.");
         RunTo(375);
         Tap(Key.W);
         RunTo(875);
         Tap(Key.Down);
         Wait(24);
-        RunTo(1320);
+        RunTo(1230);
+        game.SetKey(Key.Up, true);
+        Wait(50);
+        game.SetKey(Key.Up, false);
+        if (!game.Grounded || game.Y != 214) throw new InvalidOperationException("Training ladder blocked.");
+        RunTo(1530);
+        foreach (var key in new[] { Key.Down, Key.Up, Key.Down })
+        {
+            Tap(key);
+            Wait(35);
+            if (game.Devices.LiftUnder(game.X, game.Y) is not { } lift || lift.AtBottom != (key == Key.Down))
+                throw new InvalidOperationException("Training lift lost its rider.");
+        }
+        RunTo(1710);
+        Tap(Key.Down);
+        Wait(5);
+        if (!game.CanRestore || game.StationMessage != "SAVED")
+            throw new InvalidOperationException("Training scanner did not save.");
+        RunTo(1900);
+        game.HurtPlayer(200);
+        Wait(330);
+        if (!game.Training || !game.CanRestore || game.X != 1710 || game.Health != Factory.MaxHealth || game.Ammo != 0)
+            throw new InvalidOperationException("Training checkpoint did not restore the player and pickups.");
+        RunTo(2040);
         int ammo = game.Ammo;
         game.Pointer(Factory.Width / 2 + 200, 304, true, false, true);
         Wait(95);
         game.ReleasePointer();
         if (game.Ammo >= ammo) throw new InvalidOperationException("Mouse fire failed.");
-        RunTo(1990);
+        if (game.Strands.Count != 1 || !game.Ants.Any(a => a.Remains != null))
+            throw new InvalidOperationException("The first training ant should leave hanging guts.");
+        game.CopyFrame(pixels);
+        RunTo(2710);
         Tap(Key.Down);
         Wait(100);
         if (game.Transfers != 1) throw new InvalidOperationException("Training portal failed.");
-        RunTo(2680);
+        RunTo(3400);
         if (game.Rockets == 0) throw new InvalidOperationException("Training rockets missing.");
         game.SetGamepadKey(Key.LeftCtrl, true);
         Wait(100);
         game.SetGamepadKey(Key.LeftCtrl, false);
         if (game.Rockets != 0) throw new InvalidOperationException("Sustained controller fire failed.");
-        RunTo(3410);
+        if (game.Strands.Count < 2 || game.Strands.Count != game.Ants.Count(a => a.Remains != null))
+            throw new InvalidOperationException("Expected hanging guts from every training kill.");
+        RunTo(4130);
         if (!game.HasSpeed || game.SpeedActive) throw new InvalidOperationException("Training speed pickup failed.");
+
+        (int Ticks, double Height) Jump()
+        {
+            double before = game.Y, peak = before;
+            Tap(Key.W);
+            int ticks = 0;
+            do
+            {
+                Wait(1);
+                peak = Math.Min(peak, game.Y);
+            } while (++ticks < 90 && !game.Grounded);
+            if (!game.Grounded) throw new InvalidOperationException("Training jump failed to land.");
+            return (ticks, before - peak);
+        }
+
+        var normal = Jump();
         double start = game.X;
         Tap(Key.Right);
         Wait(6);
@@ -344,6 +464,10 @@ internal static class PlayCheck
         Wait(45);
         if (!game.SpeedActive || game.X - start < 280)
             throw new InvalidOperationException("Double tap failed to start the training sprint.");
+        var sprint = Jump();
+        // The higher sprint jump clips the training ceiling a couple of ticks early.
+        if (normal.Ticks < 40 || sprint.Ticks < normal.Ticks - 4 || sprint.Height <= normal.Height)
+            throw new InvalidOperationException($"Unexpected training jumps. Normal {normal}, sprint {sprint}.");
         game.SetKey(Key.Right, false);
         if (game.SpeedActive) throw new InvalidOperationException("Releasing Right didn't stop the sprint.");
         RunTo(game.Devices.Exit.X);
@@ -375,27 +499,38 @@ internal static class PlayCheck
         var pixels = new int[Factory.Width * Factory.Height];
         game.CopyFrame(pixels);
         if (pixels.Any(p => (p & 0xffffff) != 0)) throw new InvalidOperationException("Title should start black.");
-        Wait(60);
+        Wait(225); // Title fade plus three seconds with the title alone.
         game.CopyFrame(pixels);
         int start = Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47);
         if (start >= 0 || pixels.All(p => (p & 0xffffff) == 0))
             throw new InvalidOperationException("Expected the title alone before the menu.");
-        Wait(150);
+        Wait(30);
         game.CopyFrame(pixels);
         if (Array.FindIndex(pixels, 360 * Factory.Width, p => (p & 0xffffff) == 0xff9c47) < 0)
             throw new InvalidOperationException("Missing Start Game after fade.");
-        Wait(269);
+        Wait(344);
         if (!game.OnTitle) throw new InvalidOperationException("Early demo.");
         Wait(1);
         if (game.OnTitle || !game.AutoPlaying || game.Difficulty != Difficulty.Normal)
             throw new InvalidOperationException("Idle title did not start a Normal demo.");
 
+        Tap(Key.Escape);
+        Tap(Key.Up);
+        Tap(Key.Enter);
+        game.CopyFrame(pixels);
+        Tap(Key.Escape);
+        if (!game.OnTitle) throw new InvalidOperationException("Closing About should return to the title.");
+        Tap(Key.Down);
+
         foreach (var (setting, damage) in new[] { (Difficulty.Normal, 10), (Difficulty.Easy, 5), (Difficulty.Hard, 15) })
         {
-            if (!game.AutoPlaying) Tap(Key.Escape);
-            Tap(Key.Space);
+            if (!game.OnTitle)
+            {
+                Tap(Key.Escape);
+                Tap(Key.Y);
+            }
             if (setting != Difficulty.Normal) Tap(Key.Left);
-            Wait(481);
+            Wait(601);
             if (!game.OnTitle) throw new InvalidOperationException("Demo interrupted difficulty selection.");
             Tap(Key.Enter);
             if (game.OnTitle || game.AutoPlaying || game.Difficulty != setting || game.Health != Factory.MaxHealth)

@@ -23,6 +23,7 @@ internal sealed class BreakableSection(MapObject item)
 
     public int Id => item.Id;
     public bool Block => item.Kind == "BLOCK";
+    public bool IsWideWall => item.Kind == "HIDDEN_WALL_3WAL";
     public bool OpensPassage { get; } = Map.Objects.Any(o => o.Kind == "DEATH_SENSOR" && o.Links.Contains(item.Id));
     public MapObject Trigger { get; } = item.Links.Length == 0 ? null : Map.Linked(item);
     public bool Large => item.Kind is "HIDDEN_WALL_2x2" or "HIDDEN_WALL_3WAL" or "HIDDEN_WALL_3FLR";

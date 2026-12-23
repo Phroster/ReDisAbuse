@@ -1,4 +1,4 @@
-# Level 1 guide
+# Campaign guide
 
 ## Your Abuse disc
 
@@ -6,7 +6,7 @@ The game stays locked until you give it your own *Abuse* CD, because all of its 
 
 The game only asks once, and the sounds stay in place when you update it. If a new version needs more from the disc, it asks again.
 
-The original songs are scores for a MIDI device rather than recordings, so the game plays them with the instruments that come with Windows. On Mac and Linux you get the effects without the music.
+The original songs are scores for a MIDI device rather than recordings, so the game plays them with the instruments that come with Windows. On Mac and Linux you get the effects without the music. In the browser version, drop `gm.dls` from `Windows\System32\drivers` onto the game to add it.
 
 The converted files take about 70 MB. They're in the `Original` folder next to your saves, in `Disabuse` under local application data. Delete that folder to lock the game again. To import another copy, drop it onto the menu.
 
@@ -18,23 +18,29 @@ Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-scree
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
-Leave the title alone for eight seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
+Leave the title alone for ten seconds to watch the live demo play all three levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
 
 ## Training
 
-Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Collect the lightning bolt and double-tap **Right** or **D**, holding the second press to sprint down the final corridor. Press Down at the exit to return to the menu with **Start Game** selected.
+Follow the prompts to the right. Jump the barrier and press Down at the switch. A marker turns cyan when you are in range. Stop at the ladder and hold **Up** or **W** to climb. Walk right onto the lift and press **Down** to descend. Press **Up** at the bottom to ride back.
 
-Training uses your chosen difficulty. Death or R restarts the course, and Esc returns to the menu. Training leaves the campaign checkpoint alone and ignores F9.
+Press **Down** at the hand scanner before the firing range. Two beeps and **SAVED** confirm the checkpoint. If you die, you restart at the scanner, or at the beginning if you skipped it. This save lasts only for this training run. Training leaves your campaign saves alone and ignores F9.
+
+Try the plasma gun, use the glowing portal, then pick up rockets in the second range. Collect the lightning bolt and double-tap **Right** or **D**, holding the second press to sprint down the final corridor. Press Down at the exit to return to the menu with **Start Game** selected.
+
+Training uses your chosen difficulty. **R** restarts the course and clears the training checkpoint. **Esc** asks if you want to return to the title.
 
 ## Starting the campaign
 
 Head left from the starting ledge to get down into the factory. Press Down near switches and in front of teleporters and the exit. On a lift, press Down to descend and Up to ride back.
 
-Stand by a hand scanner and press **Down** or **S** to save. All three stations share one checkpoint. Look for **SAVED**. The demo leaves your save alone.
+Stand by a hand scanner and press **Down** or **S** to save. The stations on each level share one checkpoint. Look for **SAVED**. The demo leaves your save alone.
 
 After a death the scanner rebuilds you automatically, with 100 HP, your saved ammunition, level progress and difficulty. Older saves load on Normal. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
 
-**Esc** returns to the demo. **F9** loads your last checkpoint, even after closing and reopening the game. The game keeps separate `level01.sav` and `level02.sav` files under `Disabuse` in local application data. During play, F9 loads the current level’s checkpoint. At the title or in the demo, it loads the newest one.
+**Esc** pauses the game and asks if you want to quit to the title. Choose **Resume** or press **Esc** again to keep playing. **Y** confirms and **N** cancels.
+
+**F9** loads your last checkpoint, even after closing and reopening the game. The game keeps separate `level01.sav`, `level02.sav` and `level03.sav` files under `Disabuse` in local application data. During play, F9 loads the current level’s checkpoint. At the title or in the demo, it loads the newest one.
 
 ## Health and weapons
 
@@ -73,5 +79,15 @@ When you teleport out, the game counts up your kills, pickups, secrets and time.
 After the results screen, you take your weapons and remaining ammo into the next level. There’s a save station to your right and a ladder to your left. Stand at the ladder and hold **W** or **Up** to climb. The switch above the starting room opens both shutters below.
 
 The dark green lightning bolt beside your health turns bright green when you pick up super speed. Double-tap **Left**, **Right**, **A** or **D** and hold the second press to run twice as fast and jump higher. Release to slow down. You can also hold **E**, the **right mouse button** or the **east controller button** for a boost, even when jumping from a standstill. The bolt glows yellow while the boost is active.
+
+## Into Level 3
+
+Save at the scanner on your right before dropping down the shaft. There are five scanners on this level. Take the lift on your left down one floor and hit the switch at the far right. Ride back up, then jump onto the higher lift from its right side.
+
+When the hatch opens beneath you, steer left as you fall. Shoot the two cracked panels on the slope to uncover both secrets. There's a stash of rockets and hearts behind them. Jump back up the ledges to return to the shaft.
+
+Later, when you reach the narrow gap in the ceiling, jump straight up before steering left. At the lava, aim for the four platforms. If you fall through, keep moving right. There's another teleport pad below.
+
+Beyond the twin doors, the switch releases ammunition and starts an ambush. Give yourself room to shoot. After about 13 seconds the floor opens up. Drop onto the pad and press **Down** or **S**. The last stretch leads to the campaign exit. After the results, the demo starts again at Level 1.
 
 See the [project checklist](TODO.md) for outstanding work.

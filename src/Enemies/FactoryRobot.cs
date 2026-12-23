@@ -53,6 +53,15 @@ internal sealed class FactoryRobot(MapObject source)
             game.PlayOriginal(IsCleaner ? "cleaner" : "stomp", X, Y);
         if (Health < source.Health)
         {
+            if (game.Tick % 36 == source.Id % 36)
+            {
+                int count = LostPlates(Health);
+                if (count > 0)
+                {
+                    var (dx, dy) = Plates[game.Tick / 36 % count];
+                    game.Sparks.Add(new SparkBurst(X + dx * m_direction, Top + dy, game.Tick, electrical: true));
+                }
+            }
             // A damaged motor leaks occasional wisps, building to a steady trail.
             double damage = 1.0 - (double)Health / source.Health;
             if (ParticleNoise.RandomUnit(game.Tick + source.Id * 101) < 0.1 + 0.65 * damage)
@@ -99,7 +108,9 @@ internal sealed class FactoryRobot(MapObject source)
                            !Map.Fits((int)game.X + m_direction * 5, (int)game.Y);
             if (!blocked && !Map.Solid(nose, Y - 26) && !game.Devices.StopsShot(nose, Y - 26) &&
                 (IsCleaner || Map.Solid(next, Y + 6)))
+            {
                 X = next;
+            }
         }
         if (!IsCleaner && m_age >= (source.Frame == 0 ? Walk.Length : source.Variant) * 4)
             m_throw = 1;
@@ -125,10 +136,49 @@ internal sealed class FactoryRobot(MapObject source)
         return (uint)u < sprite.Width && (uint)v < sprite.Height && sprite.Opaque(u, v);
     }
 
-    public void Damage(Factory game, int amount)
+    // Offsets from the sprite anchor and top, in the doubled sprite grid. Derive lost plates
+    // from health so checkpoints restore the damage without changing the save format.
+    private static readonly (int X, int Y)[] JuggernautPlates = [(10, 32), (-22, 22), (-8, 46)];
+    // Stay on the fixed housing behind the moving cutters.
+    private static readonly (int X, int Y)[] CleanerPlates = [(-22, 44), (-52, 12), (-46, 84)];
+    private (int X, int Y)[] Plates => IsCleaner ? CleanerPlates : JuggernautPlates;
+    private int LostPlates(int health) => Math.Min(Plates.Length, 4 * (source.Health - health) / source.Health);
+    private int Top => Y + Factory.BootInset - Image.Height;
+
+    private void ShedArmour(Factory game, int remaining, int hitX, int hitY, Vector2 direction)
+    {
+        var image = Image;
+        int seed = game.Tick * 397 + source.Id;
+        float Noise() => (float)ParticleNoise.RandomUnit(seed++);
+        var impulse = direction / Math.Max(1, direction.Length()) * (remaining == 0 ? 4 : 2);
+        void Launch(int x, int y, bool plate, float sideways)
+        {
+            var velocity = impulse + new Vector2(sideways, -3 - 4 * Noise());
+            game.Armour.Add(new ArmourShard(image, image.Anchor + (x - X) * m_direction,
+                y - Top, m_direction, x, y, velocity, plate));
+        }
+
+        // Splash damage can originate well outside the silhouette.
+        if (!Contains(hitX, hitY)) (hitX, hitY) = (BodyX, CentreY);
+        Launch(hitX, hitY, false, 8 * Noise() - 4);
+        for (int i = LostPlates(Health); i < LostPlates(remaining); i++)
+        {
+            var (dx, dy) = Plates[i];
+            int x = X + dx * m_direction, y = Top + dy;
+            Launch(x, y, true, Math.Sign(dx) * m_direction * (3 + 3 * Noise()));
+            game.Sparks.Add(new SparkBurst(x, y, game.Tick, electrical: true));
+        }
+        if (remaining == 0)
+            for (int i = 0; i < 8; i++)
+                Launch(BodyX + (int)(Noise() * 40) - 20, CentreY - (int)(Noise() * 30), i % 3 == 0, i * 2 - 7);
+    }
+
+    public void Damage(Factory game, int amount, int hitX, int hitY, Vector2 direction)
     {
         if (!Active || amount <= 0) return;
-        Health = Math.Max(0, Health - amount);
+        int remaining = Math.Max(0, Health - amount);
+        ShedArmour(game, remaining, hitX, hitY, direction);
+        Health = remaining;
         if (Health != 0) return;
         var fire = new FloorFire(game.Devices.Terrain, X, CentreY, X, CentreY);
         fire.Ignite(X, CentreY, 8);
@@ -142,9 +192,35 @@ internal sealed class FactoryRobot(MapObject source)
         if (!Active && (IsCleaner || m_dead >= Death.Length * 4)) return;
         var image = Image;
         // Centre the wide cleaner on its silhouette rather than its off-centre pivot.
-        int? alpha = m_hidden && m_age < 60 ? m_age * 255 / 60 : null;
-        var frame = lighting.AddFigure(BodyX, Y, 40, m_grounded, Factory.BootInset, alpha);
+        bool arriving = m_hidden && m_age < TransportBeam.RobotTicks;
+        int? alpha = arriving ? m_age * 255 / TransportBeam.RobotTicks : null;
+        // Sleeping mechs have not run their first gravity step. The map
+        // marker can sit two pixels above the tread's collision outline.
+        bool onDeck = m_grounded || m_age == 0 && Map.Solid(X, Y + 2);
+        var frame = lighting.AddFigure(BodyX, Y, 40, onDeck, Factory.BootInset, alpha, image.Width / 2,
+            shadeArmour: !IsCleaner);
         image.Draw(frame, ActorLighting.Centre - image.Width / 2, ActorLighting.Feet - image.Height, m_direction < 0);
+        if (arriving)
+            lighting.AddBeam(new TransportBeam(image, BodyX - image.Width / 2, Top, m_direction < 0,
+                m_age / (float)TransportBeam.RobotTicks));
+        if (Health == 0) return;
+        for (int i = 0; i < LostPlates(Health); i++)
+        {
+            var (dx, dy) = Plates[i];
+            int centre = ActorLighting.Centre + X - BodyX + dx * m_direction;
+            int top = ActorLighting.Feet - image.Height + dy;
+            for (int y = -6; y <= 4; y += 2)
+            for (int x = -9; x <= 7; x += 2)
+            {
+                if (!ArmourShard.OnPlate(x, y)) continue;
+                int j = (top + y) * frame.Width + centre + (m_direction > 0 ? x : -x - 2);
+                if (frame.Pixels[j] == 0) continue;
+                int colour = !ArmourShard.OnPlate(x, y + 2) ? 0x77818b :
+                    x == (i == 1 ? -y : y) + 1 ? 0xff7024 : y == 0 ? 0x434652 : 0x090d16;
+                frame.Pixels[j] = frame.Pixels[j + 1] = frame.Pixels[j + frame.Width] =
+                    frame.Pixels[j + frame.Width + 1] = colour | unchecked((int)0xff000000);
+            }
+        }
     }
 
     internal void Save(BinaryWriter writer)

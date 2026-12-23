@@ -108,6 +108,20 @@ internal sealed class AmbientOcclusion
         }
     }
 
+    public void Attachment(int x, int y, int radius, int height, int alpha)
+    {
+        float u = (x - Left) / (float)Step, v = (y + 4 - Top) / (float)Step;
+        float rx = (radius + 16f) / Step, ry = (height + 16f) / Step;
+        for (int j = Math.Max(0, (int)(v - ry)); j <= v + ry && j < Rows; j++)
+        for (int i = Math.Max(0, (int)(u - rx)); i <= u + rx && i < Columns; i++)
+        {
+            float dx = (i - u) / rx, dy = (j - v) / ry;
+            float weight = Math.Clamp(2 * (1 - dx * dx - dy * dy), 0, 1);
+            int k = j * Columns + i;
+            m_amount[k] = Math.Max(m_amount[k], Limit * weight * alpha / 255);
+        }
+    }
+
     public void Contact(int x, int y, float slope)
     {
         float u = (x - Left) / (float)Step, v = (y - Top) / (float)Step;

@@ -77,7 +77,8 @@ internal sealed class Pickup
             if (m_item.Links.Length != 0)
             {
                 var trigger = Map.Linked(m_item);
-                if (!trigger.Senses(game.X, game.Y) && !game.Devices.Terrain.Triggered(trigger)) return;
+                if (!game.Devices.Enabled(trigger) && !trigger.Senses(game.X, game.Y) &&
+                    !game.Devices.Terrain.Triggered(trigger)) return;
             }
             m_visible = true;
         }
@@ -97,7 +98,8 @@ internal sealed class Pickup
 
         Collected = true;
         m_transfer = new PickupTransfer(game, m_sprite, Left, Top + DrawInset, ForSuit);
-        game.Play(ForSuit ? "health" : "ammo", 0.45f, m_item.X);
+        // The original picks up the speed power without a sound.
+        game.Play(IsHeart ? "health" : ForSuit ? "speed" : "ammo", 0.45f, m_item.X);
         return true;
     }
 

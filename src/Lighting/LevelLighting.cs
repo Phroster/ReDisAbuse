@@ -26,6 +26,7 @@ internal sealed class LevelLighting
     public SteamVent[] Vents { get; }
     private readonly List<ActorLighting> m_actors = [];
     private readonly List<ActorLighting> m_shadows = [];
+    private readonly List<(TransportBeam Beam, int AfterActor)> m_beams = [];
     private int m_actorCount, m_sourceCount;
     private readonly Vector3 m_ambient;
     private static readonly Vector3 Fire = new(1.55f, 0.74f, 0.32f);
@@ -86,13 +87,22 @@ internal sealed class LevelLighting
         Vents = vents.ToArray();
     }
 
-    public void BeginFrame() => m_actorCount = 0;
+    public void BeginFrame()
+    {
+        m_actorCount = 0;
+        m_beams.Clear();
+    }
 
-    public PixelSurface AddFigure(int x, int y, int centreHeight, bool grounded, int inset = 0, int? bodyAlpha = null, int contactRadius = 48)
+    public void AddBeam(TransportBeam beam, bool fixture = false) =>
+        m_beams.Add((beam, fixture ? 0 : m_actorCount));
+
+    public PixelSurface AddFigure(int x, int y, int centreHeight, bool grounded, int inset = 0, int? bodyAlpha = null, int contactRadius = 48,
+        int roundRadius = 0, bool mounted = false, bool shadeArmour = false)
     {
         if (m_actorCount == m_actors.Count) m_actors.Add(new ActorLighting());
         var actor = m_actors[m_actorCount++];
-        actor.Begin(x, y, centreHeight, grounded, inset, bodyAlpha, contactRadius);
+        actor.Begin(x, y, centreHeight, grounded, inset, bodyAlpha, contactRadius, roundRadius, mounted,
+            shadeArmour ? m_ambient : null);
         return actor.Silhouette;
     }
 
@@ -136,6 +146,7 @@ internal sealed class LevelLighting
         }
         foreach (var portal in game.Devices.Portals)
             Add(new LightSource(portal.X, portal.Y - 28, 122, 98, new Vector3(0.12f, 1.08f, 0.98f)));
+        foreach (var (beam, _) in m_beams) Add(beam.Light);
         if (game.Transfer != null) Add(game.Transfer.Light);
         if (game.Revival?.Light is { } scan) Add(scan);
         foreach (var pickup in game.Devices.Pickups)
@@ -449,6 +460,14 @@ internal sealed class LevelLighting
 
     public void DrawFigures(PixelSurface frame, int cameraX, int cameraY)
     {
-        for (int a = 0; a < m_actorCount; a++) m_actors[a].Draw(frame, cameraX, cameraY);
+        // Steps sit behind the actors. Robot beams sit just above their own body.
+        foreach (var (beam, after) in m_beams)
+            if (after == 0) beam.Draw(frame, cameraX, cameraY);
+        for (int a = 0; a < m_actorCount; a++)
+        {
+            m_actors[a].Draw(frame, cameraX, cameraY);
+            foreach (var (beam, after) in m_beams)
+                if (after == a + 1) beam.Draw(frame, cameraX, cameraY);
+        }
     }
 }

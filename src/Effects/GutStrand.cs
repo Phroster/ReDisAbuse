@@ -84,13 +84,15 @@ internal sealed class GutStrand
         float Noise() => (float)ParticleNoise.RandomUnit(seed++);
         // Sample a fan rather than opposing rays. In a long corridor the
         // solid scenery behind the actors can catch an arm before the roof.
-        bool fork = Noise() < 0.85f;
+        bool fork = game.Training || Noise() < 0.85f;
         bool foreground = Noise() < 0.25f;
-        int reach = 110 + (int)(Noise() * 88);
-        int span = 140 + (int)(Noise() * 104);
+        // Both training bays have 214 pixels of headroom. Reach the ceiling
+        // even from a floor kill and keep the fork off the rear scenery.
+        int reach = game.Training ? 240 : 110 + (int)(Noise() * 88);
+        int span = game.Training ? 260 : 140 + (int)(Noise() * 104);
         Span<Anchor> hits = stackalloc Anchor[18];
         int count = 0;
-        bool allowRear = Noise() < 0.65f;
+        bool allowRear = !game.Training && Noise() < 0.65f;
         float rotation = Noise() * MathF.Tau;
         for (int ray = 0; ray < hits.Length; ray++)
         {

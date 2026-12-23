@@ -8,7 +8,7 @@ namespace Disabuse;
 internal sealed class AmbientSound
 {
     // The packed maps keep each emitter's position and trigger. These are the sound,
-    // volume, repeat delay and random extra delay from level01.spe and level02.spe.
+    // volume, repeat delay and random extra delay from level01.spe, level02.spe and level03.spe.
     private static readonly Dictionary<int, (string Cue, int Volume, int Delay, int Extra)> One = new()
     {
         [20] = ("appear", 127, 100, 0), [21] = ("appear", 127, 100, 0),
@@ -19,6 +19,10 @@ internal sealed class AmbientSound
     {
         [43] = ("scream", 127, 0, 0), [50] = ("space", 10, 7, 0), [51] = ("space", 100, 8, 0),
         [52] = ("space", 100, 7, 0), [53] = ("deep", 127, 7, 4)
+    }, Three = new()
+    {
+        [22] = ("deep", 127, 10, 0), [30] = ("deep", 127, 0, 0), [31] = ("wail", 127, 0, 0),
+        [32] = ("tech", 127, 9, 0), [33] = ("hollow", 127, 20, 10), [34] = ("drone", 127, 100, 100)
     };
 
     private readonly MapObject m_source, m_trigger;
@@ -43,7 +47,7 @@ internal sealed class AmbientSound
 
     public static AmbientSound[] ForLevel()
     {
-        var sounds = Map == Campaign ? One : Map == LevelTwo ? Two : null;
+        var sounds = Map == Campaign ? One : Map == LevelTwo ? Two : Map == LevelThree ? Three : null;
         if (sounds == null) return [];
         return Map.Objects.Where(o => o.Kind == "AMBIENT_SOUND" && sounds.ContainsKey(o.Id))
             .Select(o => new AmbientSound(o, sounds[o.Id])).ToArray();

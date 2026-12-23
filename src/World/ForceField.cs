@@ -49,6 +49,7 @@ internal sealed class ForceField
 
     public void Update(Factory game)
     {
+        bool wasActive = Active;
         bool signal = game.Devices.Enabled(Sensor);
         if (signal == Active) m_changed = 0;
         else
@@ -61,6 +62,15 @@ internal sealed class ForceField
                 if (Active) game.Play("short", 0.34f, X);
             }
         }
+
+        if (!Active || game.Level != Campaign || X < game.Camera - 64 || X > game.Camera + Factory.Width + 64 ||
+            m_bottom < game.CameraY || m_top > game.CameraY + Factory.Height) return;
+
+        // Spit sparks on power-up, then irregularly along the live arc.
+        int seed = X * 397 + game.Tick;
+        if (wasActive && (seed % 11 != 0 || ParticleNoise.RandomUnit(seed) > 0.45)) return;
+        int y = m_top + (int)((m_bottom - m_top) * (0.08 + 0.84 * ParticleNoise.RandomUnit(seed + 1)));
+        game.Sparks.Add(new SparkBurst(X, y, game.Tick, electrical: true));
     }
 
     // ff_push checks the player's feet. Ants and projectiles can pass through.

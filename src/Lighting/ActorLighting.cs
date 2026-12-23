@@ -21,11 +21,14 @@ internal sealed class ActorLighting
     private readonly (int Index, Vector2 Direction, float Weight)[] m_casters = new (int, Vector2, float)[3];
     private float m_opacity;
     private int? m_bodyAlpha;
+    private Vector3? m_armourAmbient;
     private int m_x, m_y, m_height, m_inset, m_contactRadius;
-    private bool m_grounded;
+    private bool m_grounded, m_mounted;
+    private int m_roundRadius;
     public PixelSurface Silhouette { get; } = new(Centre * 2, Feet + 12);
 
-    public void Begin(int x, int y, int centreHeight, bool grounded, int inset, int? bodyAlpha, int contactRadius)
+    public void Begin(int x, int y, int centreHeight, bool grounded, int inset, int? bodyAlpha, int contactRadius,
+        int roundRadius, bool mounted, Vector3? armourAmbient)
     {
         m_x = x;
         m_y = y;
@@ -33,7 +36,10 @@ internal sealed class ActorLighting
         m_inset = inset;
         m_grounded = grounded;
         m_bodyAlpha = bodyAlpha;
+        m_armourAmbient = armourAmbient;
         m_contactRadius = contactRadius;
+        m_mounted = mounted;
+        m_roundRadius = roundRadius;
         m_lights.Clear();
         m_backLights.Clear();
         Array.Clear(Silhouette.Pixels);
@@ -42,6 +48,14 @@ internal sealed class ActorLighting
 
     public void AddContact(AmbientOcclusion occlusion)
     {
+        if (m_mounted)
+        {
+            // A shallow, soft contact shadow stays behind the fixture even
+            // when no moving light reaches it.
+            occlusion.Attachment(m_x, m_y - m_height, m_roundRadius > 0 ? m_roundRadius : 19,
+                m_height, m_bodyAlpha ?? 255);
+            return;
+        }
         if (!m_grounded || m_bodyAlpha.HasValue) return;
         // Follow the local tread on ramps. Lift decks have no fixed collision tile.
         int floor = m_y;
@@ -71,7 +85,7 @@ internal sealed class ActorLighting
         m_lights.Add((direction, light.Colour, centre, new Vector2((right - left) / 36, (bottom - top) / 40)));
 
         // Keep the illumination above, but only project shadows from visible sources.
-        if (light.FillOnly || m_bodyAlpha.HasValue) return;
+        if (light.FillOnly || m_bodyAlpha.HasValue && !m_mounted) return;
 
         // Recessed lamps shine out towards the viewer. They can shade the
         // tread but cannot project the figure back onto their own wall.
@@ -100,13 +114,15 @@ internal sealed class ActorLighting
         // into view. This remains deterministic when paused or capturing at 30 Hz.
         float t = Math.Clamp((m_casters[slot].Weight - m_casters[2].Weight) / 0.14f, 0, 1);
         m_opacity = t * t * (3 - 2 * t);
+        if (m_mounted) m_opacity *= (m_bodyAlpha ?? 255) / 255f;
         if (m_opacity == 0) return false;
         Array.Clear(m_shadow);
         var light = m_casters[slot].Direction;
         int px = m_x, py = m_y;
         const int releaseHeight = 24;
         int floor = py;
-        if (!m_grounded)
+        if (m_mounted) floor += releaseHeight;
+        else if (!m_grounded)
         {
             while (floor - py < releaseHeight && !Map.Solid(px, floor) && !devices.Terrain.Contains(px, floor)) floor++;
             foreach (var deck in devices.Lifts)
@@ -136,6 +152,13 @@ internal sealed class ActorLighting
             int radius = rear < 11 && lift < 0.5f ? 2 : 1;
             float tread = (1 - Math.Clamp((rear - 11) / 15, 0, 1)) * (1 - lift);
             vertical += lift * (m_inset - h * 1.08f - light.Y * 16 - vertical);
+            if (m_mounted)
+            {
+                // Little clearance behind a wall fixture. Keep the projection
+                // close to its housing, even for a grazing light.
+                offset = (int)(-light.X * 15);
+                vertical = -h - light.Y * 12;
+            }
             for (int i = 0; i < Silhouette.Width; i++)
             {
                 if (Silhouette.Pixels[j * Silhouette.Width + i] == 0) continue;
@@ -176,9 +199,9 @@ internal sealed class ActorLighting
         float blocked = 0.11f * coverage * m_opacity;
         // Keep the silhouette visible through overlapping pools of light. Fade
         // the extra contrast out at the floor and towards the edge of the lamp.
-        if (blocked > 0 && dy < 0)
+        if (blocked > 0 && (dy < 0 || m_mounted))
         {
-            float wall = Math.Min(1, -dy / 10f) * Math.Min(1, strength * 12);
+            float wall = (m_mounted ? 1 : Math.Min(1, -dy / 10f)) * Math.Min(1, strength * 12);
             wallShadow = Math.Max(wallShadow, blocked * wall * 0.56f);
         }
         return 1 - blocked;
@@ -265,7 +288,8 @@ internal sealed class ActorLighting
     public void Draw(PixelSurface target, int cameraX, int cameraY)
     {
         int px = m_x - cameraX, py = m_y + m_inset - cameraY;
-        if (m_grounded && m_bodyAlpha is int opacity) DrawContact(target, px, py, opacity);
+        if (m_grounded && (m_bodyAlpha.HasValue || m_height >= 36))
+            DrawContact(target, px, py, m_bodyAlpha ?? 255);
         var figure = Silhouette;
         int stride = figure.Width;
         for (int j = 0; j < figure.Height; j++)
@@ -287,6 +311,10 @@ internal sealed class ActorLighting
             var diffuse = Vector3.Zero;
             var rim = Vector3.Zero;
             var position = new Vector2(i - Centre, j - Feet + m_height);
+            // Combine the dome's surface normal with the original bevels,
+            // spikes and barrel so highlights roll across the whole face.
+            if (m_roundRadius > 0)
+                normal = normal * 0.55f + Vector2.Clamp(position / m_roundRadius, -Vector2.One, Vector2.One) * 0.85f;
             foreach (var source in m_lights)
             {
                 float intensity = Math.Clamp(source.Middle + Vector2.Dot(position, source.Gradient), 0, 1);
@@ -295,7 +323,22 @@ internal sealed class ActorLighting
                 diffuse += colour * (0.19f + 0.8f * facing);
                 rim += colour * facing;
             }
-            var gain = new Vector3(0.53f, 0.59f, 0.68f) + LevelLighting.Compress(diffuse);
+            var ambient = new Vector3(0.53f, 0.59f, 0.68f);
+            if (m_armourAmbient is { } room)
+            {
+                // Let the room colour the dark plates while preserving the visor and gun highlights.
+                int grey = ((pixel >> 16 & 255) + 2 * (pixel >> 8 & 255) + (pixel & 255)) / 4;
+                float highlight = Math.Clamp((grey - 50) / 85f, 0, 1);
+                ambient = Vector3.Lerp(room, ambient, 0.52f + 0.48f * highlight);
+                int mix = Math.Clamp((86 - grey) * 3, 0, 155);
+                if (mix > 0) pixel = PixelSurface.Blend(pixel, grey * 0x010101 + 0x0a0e10, mix);
+            }
+            var gain = ambient + LevelLighting.Compress(diffuse);
+            if (m_roundRadius > 0)
+            {
+                float r2 = Math.Min(1, position.LengthSquared() / (m_roundRadius * m_roundRadius));
+                gain *= 1 - 0.24f * r2;
+            }
             rim = LevelLighting.Compress(rim) * 48;
             int lit = LevelLighting.Tint(pixel, gain, 0);
             int shaded = unchecked((int)0xff000000) |

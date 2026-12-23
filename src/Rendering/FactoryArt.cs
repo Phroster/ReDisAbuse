@@ -10,6 +10,7 @@ internal static class FactoryArt
 {
     public static LevelMap Campaign { get; private set; }
     public static LevelMap LevelTwo { get; private set; }
+    public static LevelMap LevelThree { get; private set; }
     // Legacy drawing and physics helpers share Map. Bind it only for the duration
     // of a synchronous session callback, including transitions during that callback.
     [ThreadStatic] private static (Factory Game, LevelMap Loading) s_scope;
@@ -104,9 +105,13 @@ internal static class FactoryArt
             else
                 images.Add(name, new Sprite(reader, palette));
         }
-        var levels = System.Text.Json.JsonSerializer.Deserialize<LevelMap[]>(data);
-        (Campaign, LevelTwo) = (levels[0], levels[1]);
-        foreach (var level in levels) level.BuildCollision();
+        var levels = System.Text.Json.JsonSerializer.Deserialize(data, LevelJson.Default.LevelMapArray);
+        (Campaign, LevelTwo, LevelThree) = (levels[0], levels[1], levels[2]);
+        for (int i = 0; i < levels.Length; i++)
+        {
+            levels[i].Number = i + 1;
+            levels[i].BuildCollision();
+        }
         return images;
     }
 }

@@ -102,7 +102,7 @@ internal sealed class FallingRock(MapObject source)
 
     public void AddFigure(LevelLighting lighting)
     {
-        var figure = lighting.AddFigure(X, Y, 40, Y == m_floor, Factory.BootInset);
+        var figure = lighting.AddFigure(X, Y, 40, Y == m_floor, Factory.BootInset, roundRadius: 38);
         Image.DrawFigure(figure, ActorLighting.Centre, ActorLighting.Feet - Image.Height, false);
     }
 }

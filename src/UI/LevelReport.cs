@@ -21,7 +21,7 @@ internal sealed class LevelReport
 
     public LevelReport(Factory game, int elapsedTicks)
     {
-        m_heading = game.Level == FactoryArt.LevelTwo ? "LEVEL 02 / FACTORY" : "LEVEL 01 / FACTORY";
+        m_heading = $"LEVEL {game.Level.Number:00} / FACTORY";
         var devices = game.Devices;
         var secrets = devices.Secrets();
         int enemies = game.Level.Objects.Sum(o => o.Kind switch
@@ -42,6 +42,9 @@ internal sealed class LevelReport
     }
 
     public void Capture(ReadOnlySpan<int> exit) => exit.CopyTo(m_background);
+
+    // Show the final totals in the melt and let the regular level transition carry the loadout.
+    public void Skip() => m_age += CountTicks + Hold - Age(m_rows.Length - 1);
 
     private int Age(int row)
     {
