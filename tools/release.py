@@ -20,8 +20,8 @@ GUIDE = """ReDisAbuse {version}
 
 1. Run ReDisAbuse.exe. Windows may warn you the first time, because the program isn't signed.
 2. Choose your own Abuse CD: an ISO file, or DISK3.DAT on the disc itself.
-   You can also drop the file onto the window. You only do this once.
-3. Press H in the game for help.
+   You can also drop the file onto the game. You only do this once.
+3. Press H in the game for help, and F11 to leave or enter full screen.
 
 You need the original disc. This download contains no levels, sounds or music.
 

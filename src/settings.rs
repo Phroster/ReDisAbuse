@@ -26,7 +26,7 @@ impl Default for Settings {
             music_volume: 127,
             sfx_volume: 127,
             tube: true,
-            fullscreen: false,
+            fullscreen: true,
             classic: false,
             narrow: false,
             // As the original's scripts have it.
@@ -98,8 +98,8 @@ mod tests {
         let s = Settings {
             music_volume: 12,
             sfx_volume: 0,
-            tube: true,
-            fullscreen: true,
+            tube: false,
+            fullscreen: false,
             classic: true,
             narrow: true,
             difficulty: "extreme".to_string(),

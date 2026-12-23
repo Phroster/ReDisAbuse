@@ -71,8 +71,8 @@ The game still runs at the original's 15 steps a second. Only the picture is smo
 ## How to play
 
 1. [Download the ZIP](https://github.com/Phroster/ReDisAbuse/releases/latest), extract it and run `ReDisAbuse.exe`. You don't need to install anything. Windows may warn you the first time, because the program isn't signed.
-2. Choose your ISO. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the file onto the window.
-3. Play. The game keeps its own copy, so you only do this once.
+2. Choose your ISO. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the file onto the game.
+3. Play. The game keeps its own copy, so you only do this once. It starts in full screen; press **F11** for a window.
 
 Your copy, saved games and settings are in `%LOCALAPPDATA%\ReDisAbuse`. Nothing leaves your computer.
 

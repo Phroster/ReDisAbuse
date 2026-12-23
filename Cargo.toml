@@ -1,6 +1,6 @@
 [package]
 name = "redisabuse"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Abuse (1996) rebuilt in Rust: the original engine, all its levels and its own sounds from your disc, with the graphics of Disabuse"
 repository = "https://github.com/Phroster/ReDisAbuse"

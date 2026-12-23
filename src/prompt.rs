@@ -78,7 +78,7 @@ pub fn ask_for_disc(stage: &mut Stage, home: &Path, mut trouble: Option<String>)
         on.bar(button.x, button.y, bw, bh, WARM, if over { 256 } else { 190 });
         on.bar(button.x + SCALE, button.y + SCALE, bw - 2 * SCALE, bh - 2 * SCALE, BACK, if over { 60 } else { 200 });
         centered(on, &font, button.y + (bh - 7 * SCALE) / 2, label, if over { 0xffffff } else { LIGHT }, SCALE);
-        let hint = "Press Enter, or drop the file onto this window. Esc leaves.";
+        let hint = "Enter or drop the file here. F11 for a window. Esc leaves.";
         centered(on, &font, h * 84 / 100, hint, DIM, SCALE);
         if let Some(text) = &trouble {
             for (i, line) in lines(text, (on.w / (font.w * SCALE) - 4) as usize).iter().take(3).enumerate() {
