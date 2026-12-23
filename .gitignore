@@ -1,10 +1,2 @@
-bin/
-obj/
-.idea/
-.vs/
-*.user
-Local.props
+target/
 dist/
-__pycache__/
-*.mp4
-*.bgra*

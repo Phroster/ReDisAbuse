@@ -1,0 +1,32 @@
+[package]
+name = "redisabuse"
+version = "1.0.0"
+edition = "2021"
+description = "Abuse (1996) rebuilt in Rust: the original engine, all its levels and its own sounds from your disc, with the graphics of Disabuse"
+repository = "https://github.com/Phroster/ReDisAbuse"
+publish = false
+
+[[bin]]
+name = "ReDisAbuse"
+path = "src/main.rs"
+
+[dependencies]
+bytemuck = "1.25.2"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+cpal = "0.18.2"
+gilrs = "0.11.2"
+pollster = "1.0.3"
+rayon = "1.12.0"
+rfd = "0.18.0"
+wgpu = "31.0.1"
+winit = "0.30"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+strip = true
