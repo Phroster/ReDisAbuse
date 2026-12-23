@@ -17,8 +17,5 @@
     <EmbeddedResource Include="Factory.art.gz" />
     <EmbeddedResource Include="Title.png" />
     <EmbeddedResource Include="Assets/Disabuse.ico" />
-    <!-- The dry turbine is already mixed into factory.wav. -->
-    <None Remove="Sounds/turbine.wav" />
-    <None Update="Sounds/*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

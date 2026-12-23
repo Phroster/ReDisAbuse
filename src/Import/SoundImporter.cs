@@ -34,8 +34,10 @@ internal static class SoundImporter
         ["ammo"] = "ammo01 ammo01",
         ["health"] = "health01",
         ["saved"] = "save05",
+        ["rebuild"] = "amb16",
         // Level
         ["blast"] = "blkfoot4 blkfoot4 blkfoot4 blkfoot4",
+        ["crumble"] = "crmble01 crmble01",
         ["rock"] = "poof06 poof06 poof06 poof06",
         ["boulder"] = "ball01 ball01",
         ["switch"] = "switch01",
@@ -48,6 +50,9 @@ internal static class SoundImporter
         ["lift"] = "eleacc01",
         ["liftstop"] = "eledec01",
         ["field"] = "force01",
+        // The level report is new, so these are the original's bomb timer and menu button
+        ["tally"] = "timerfst timerfst",
+        ["tallylock"] = "button02 button02",
         // Ambient emitters, named after their index in AMB_SOUNDS
         ["ambience_tech"] = "ambtech2 ambtech2",
         ["ambience_space"] = "ambcave1 ambcave1",
@@ -57,8 +62,8 @@ internal static class SoundImporter
         ["ambience_appear"] = "amb16"
     };
 
-    // The switch and door cues replace the shared relay. The teleporter recording already covers the arrival.
-    private static readonly string[] Silent = ["relay", "arrival"];
+    /// <summary>Every effect in a complete import.</summary>
+    public static IEnumerable<string> CueNames => Cues.Keys;
 
     // From level_loaded in sfx.lsp. The engine plays the intro song itself.
     private static readonly (string Cue, string Song)[] Songs =
@@ -80,7 +85,6 @@ internal static class SoundImporter
             foreach (string name in names.Split(' '))
                 Riff.WriteWave(Path.Combine(output, $"{cue}-{i++}.wav"), sounds[name].Rate, 1, sounds[name].Samples);
         }
-        foreach (string cue in Silent) Riff.WriteWave(Path.Combine(output, cue + "-0.wav"), 11025, 1, new short[100]);
 
         if (InstrumentBank.SystemPath is not { } path || !Songs.All(s => files.ContainsKey($"music/{s.Song}.hmi"))) return false;
         var bank = new InstrumentBank(path);

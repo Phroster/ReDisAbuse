@@ -10,27 +10,23 @@ internal sealed class SoundLoop : IDisposable
 {
     private Music m_stream;
     private bool m_loaded, m_playing;
-    private readonly float m_idlePitch;
     public float Volume { get; private set; }
     public float Pan { get; private set; }
-    public float Pitch { get; private set; }
 
-    public SoundLoop(string path, float idlePitch = 1)
+    public SoundLoop(string path)
     {
-        Pitch = m_idlePitch = idlePitch;
         if (path == null) return;
         m_stream = Raylib.LoadMusicStream(path);
         m_loaded = Raylib.IsMusicValid(m_stream);
         m_stream.Looping = true;
     }
 
-    public void Update(double elapsed, float target, float pan = 0.5f, float response = 14, float pitch = 1)
+    public void Update(double elapsed, float target, float pan = 0.5f, float response = 14)
     {
         if (target == 0 && Volume == 0) return;
         Pan = pan;
         float blend = (float)(1 - Math.Exp(-elapsed * response));
         Volume += (target - Volume) * blend;
-        Pitch += (pitch - Pitch) * blend;
         if (Volume < 0.0001f && target == 0)
         {
             Stop();
@@ -38,7 +34,6 @@ internal sealed class SoundLoop : IDisposable
         }
         if (!m_loaded) return;
         Raylib.SetMusicVolume(m_stream, Volume);
-        Raylib.SetMusicPitch(m_stream, Pitch);
         Raylib.SetMusicPan(m_stream, 1 - Pan);
         if (!m_playing)
         {
@@ -58,7 +53,6 @@ internal sealed class SoundLoop : IDisposable
     public void Stop()
     {
         Volume = 0;
-        Pitch = m_idlePitch;
         if (m_playing) Raylib.StopMusicStream(m_stream);
         m_playing = false;
     }

@@ -157,13 +157,12 @@ internal sealed class BreakableTerrain
             WallDebris.Emit(game, piece.CentreX, piece.CentreY, 0, firstPiece, piece.Image, sound: false,
                 hot: piece.Fire != null);
             firstPiece = false;
-            // The recording already contains the whole chain reaction.
-            // The original booms once per section, so let those overlap.
-            if (game.Tick - m_lastBlast >= (OriginalSounds.Available ? 8 : 60) &&
+            // The original booms once per section, so let a few overlap in a chain reaction.
+            if (game.Tick - m_lastBlast >= 8 &&
                 piece.CentreX - game.Camera >= -100 && piece.CentreX - game.Camera <= Factory.Width + 100 &&
                 piece.CentreY - game.CameraY is >= -90 and <= Factory.Height + 90)
             {
-                game.Play("blast", 1, piece.CentreX);
+                game.Play("blast", 1, piece.CentreX, original: piece.Block ? "crumble" : null);
                 m_lastBlast = game.Tick;
             }
             foreach (var other in m_sections)

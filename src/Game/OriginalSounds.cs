@@ -4,7 +4,7 @@ using Raylib_cs;
 namespace Disabuse;
 
 /// <summary>
-/// The original effects and music, once the player has imported them from their own disc.
+/// The original effects and music, imported from the player's own disc. The game has no other sounds.
 /// Files are named cue-0.wav, cue-1.wav and so on. Each use moves on to the next.
 /// </summary>
 internal static class OriginalSounds
@@ -23,7 +23,6 @@ internal static class OriginalSounds
     private const float Drive = 1.35f, Knee = 0.65f;
     private static readonly AudioCallback<float> Master = samples =>
     {
-        if (!Available) return;
         foreach (ref float sample in samples)
         {
             float size = Math.Abs(sample) * Drive;
@@ -32,7 +31,10 @@ internal static class OriginalSounds
         }
     };
 
-    public static bool Available => s_cues.Count > 0;
+    public static bool Available => SoundImporter.CueNames.All(s_cues.ContainsKey);
+
+    /// <summary>An earlier version of the game made the import, and this one needs more from the disc.</summary>
+    public static bool Outdated => s_cues.Count > 0 && !Available;
 
     private static Dictionary<string, Queue<string>> Load() => !Directory.Exists(Folder) ? [] :
         Directory.GetFiles(Folder, "*-*.wav").Order(StringComparer.Ordinal)
@@ -53,7 +55,7 @@ internal static class OriginalSounds
         }
     }
 
-    /// <summary>Returns null for a cue the original never had. Numbered variants share one cue.</summary>
+    /// <summary>Returns null for a sound the original never had. Numbered variants share one cue.</summary>
     public static string Find(string name)
     {
         if (!s_cues.TryGetValue(name.TrimEnd(Digits), out var files)) return null;

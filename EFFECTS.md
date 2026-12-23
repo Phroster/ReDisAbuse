@@ -1,5 +1,7 @@
 # Disabuse effects and tweaks
 
+*These are Dean's notes for Disabuse. The visual effects are the same in ReDisAbuse, but the sounds described here are gone. This fork plays only the sounds from the original disc.*
+
 Notes for future posts and clips · Level 1 · 17 December 2026
 
 ## Clips I'd lead with

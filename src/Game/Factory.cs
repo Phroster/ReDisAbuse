@@ -29,8 +29,8 @@ internal sealed class Factory : IGameSession
     private readonly int? m_fixedSeed;
     private readonly string m_savePath;
     private int m_nextSquelch, m_squelch;
-    private Random m_goreRandom, m_soundRandom;
-    private int m_nextAntCall, m_nextAntDeath, m_blueCallUntil;
+    private Random m_goreRandom;
+    private int m_nextAntCall, m_nextAntDeath;
     private readonly Predicate<LandingDust> m_dustExpired;
     private readonly Predicate<SmokePuff> m_smokeExpired;
     private readonly Predicate<SparkBurst> m_sparksExpired;
@@ -64,10 +64,6 @@ internal sealed class Factory : IGameSession
     private FactoryView m_view;
     private readonly GameAudio m_audio;
     public SoundLoop FieldHum { get; private set; }
-    public SoundLoop FanWhirr { get; }
-    public SoundLoop Breathing { get; }
-    public SoundLoop SpeedMotor { get; }
-    private readonly MusicTrack m_hum = new(Sound("factory"), 0.42f) { LoopWholeTrack = true };
     private double m_speed, m_rise;
     private int m_jump, m_grace, m_footfall, m_antLanding, m_antStep;
     private int m_nextTurretSound;
@@ -159,10 +155,7 @@ internal sealed class Factory : IGameSession
         m_updateFragment = piece => !piece.Update(this);
         m_audio = sound ? GameAudio.TryOpen() : null;
         if (m_audio != null) OriginalSounds.AttachMaster();
-        FieldHum = new SoundLoop(m_audio == null ? null : Loop("field"));
-        FanWhirr = new SoundLoop(m_audio == null ? null : Sound("fan"));
-        Breathing = new SoundLoop(m_audio == null ? null : Sound("breath"));
-        SpeedMotor = new SoundLoop(m_audio == null ? null : Sound("speed"), idlePitch: 0.53f);
+        FieldHum = OpenFieldHum();
         Restart(autoPlay, level: startLevel);
     }
 
@@ -173,59 +166,41 @@ internal sealed class Factory : IGameSession
             .ToList();
     }
 
-    private static string Sound(string name) => Path.Combine(AppContext.BaseDirectory, "Sounds", name + ".wav");
-    private static string Loop(string name) => OriginalSounds.Find(name) ?? Sound(name);
-    internal event Action<string, float, float, float> SoundPlayed;
+    private SoundLoop OpenFieldHum() => new(m_audio == null ? null : OriginalSounds.Find("field"));
 
-    // Name the original cue where one new sound covers several original ones.
+    /// <summary>Every sound the game asks for, whether or not the original has a match.</summary>
+    internal event Action<string> SoundPlayed;
+
+    /// <summary>The file, pan and volume of each effect in the mix, for the recorder.</summary>
+    internal event Action<string, float, float> EffectMixed;
+
+    /// <summary>
+    /// Play the original cue for this sound. Those the original never had stay silent. Disabuse set a volume
+    /// for each of its own sounds. It's unused here because the original leaves the mix to distance alone.
+    /// </summary>
     internal void Play(string name, float volume = 1, double? sourceX = null, Ant ant = null, string original = null)
     {
-        float variation = name switch
-        {
-            "discharge" or "turretshot" => 0.03f,
-            "impact" or "burst" or "blast" or "fracture" => 0.055f,
-            _ when name.StartsWith("squelch", StringComparison.Ordinal) => 0.08f,
-            _ when ant != null => 0.03f,
-            _ => 0
-        };
-        float pitch = ant?.VoicePitch ?? 1;
-        if (variation > 0) pitch *= 1 + variation * (2 * m_soundRandom.NextSingle() - 1);
-        float pan = PanAt(sourceX ?? X);
+        PlayOriginal(original ?? name, sourceX ?? X, ant?.CentreY ?? Y);
+        SoundPlayed?.Invoke(name);
+    }
+
+    internal void PlayOriginal(string cue, double x, double y, float volume = 1)
+    {
+        // The original fades in a straight line to silence 500 pixels away, doubled in our world.
+        double dx = Math.Abs(x - X), dy = Math.Abs(y - Y);
+        volume -= (float)(Math.Max(dx, dy) + Math.Min(dx, dy) / 2) / 1000;
+        if (volume <= 0 || OriginalSounds.Find(cue) is not { } path) return;
+        float pan = PanAt(x);
         // Keep some of a warning call in both ears, even just off screen.
-        if (name is "antcall" or "antdeath") pan = 0.16f + 0.68f * pan;
-        // Give a blue warning priority over other kills in the same volley.
-        if (Tick < m_blueCallUntil && ant?.Blue != true)
-        {
-            if (name == "antdeath") volume *= 0.35f;
-            if (name is "burst" or "impact") volume *= 0.58f;
-        }
-        // The original left the mix to distance alone, so drop the new sounds' levels and pitches.
-        if (OriginalSounds.Find(original ?? name) is { } path)
-            m_audio?.Play(path, pan, OriginalVolume(sourceX ?? X, ant?.CentreY ?? Y));
-        else m_audio?.Play(Sound(name), pan, volume, pitch);
-        SoundPlayed?.Invoke(name, pan, volume, pitch);
+        if (cue is "antcall" or "antdeath" or "bluedeath") pan = 0.16f + 0.68f * pan;
+        m_audio?.Play(path, pan, volume);
+        EffectMixed?.Invoke(path, pan, volume);
     }
 
     private float PanAt(double x) => (float)Math.Clamp((x - Camera) / Width, 0, 1);
 
-    /// <summary>
-    /// Play an effect that has no new equivalent. Without the original files this does nothing.
-    /// </summary>
-    internal void PlayOriginal(string cue, double x, double y, float volume = 1)
-    {
-        volume = OriginalVolume(x, y, volume);
-        if (volume > 0 && OriginalSounds.Find(cue) is { } path) m_audio?.Play(path, PanAt(x), volume);
-    }
-
-    private float OriginalVolume(double x, double y, float volume = 1)
-    {
-        // The original fades in a straight line to silence 500 pixels away, doubled in our world.
-        double dx = Math.Abs(x - X), dy = Math.Abs(y - Y);
-        return Math.Max(0, volume - (float)(Math.Max(dx, dy) + Math.Min(dx, dy) / 2) / 1000);
-    }
-
-    private MusicTrack Music => OriginalSounds.Song(m_title != null ? "song_title" : Training ? "song_training" :
-        Level == LevelTwo ? "song_two" : "song_one") ?? m_hum;
+    internal MusicTrack? Music => Locked ? null : OriginalSounds.Song(m_title != null ? "song_title" : Training ? "song_training" :
+        Level == LevelTwo ? "song_two" : "song_one");
 
     public bool RollAntBurst() => m_goreRandom.Next(4) < (Difficulty == Difficulty.Hard ? 3 : 2);
 
@@ -236,14 +211,8 @@ internal sealed class Factory : IGameSession
         double distance = Math.Max(Math.Abs(ant.X - X), Math.Abs(ant.CentreY - Y) * 1.5);
         if (distance >= 580) return;
         if (dying) m_nextAntDeath = Tick + 10;
-        else if (ant.Blue) m_blueCallUntil = m_nextAntCall = Tick + 36;
-        else m_nextAntCall = Tick + 17;
-        // Alerts start around 440 pixels away. Save most of the rolloff for
-        // distant deaths so the first call carries over a landing or explosion.
-        float gain = (ant.Blue ? 0.98f : 0.88f) * (float)(1 - 0.2 * Math.Min(distance / 440, 1));
-        if (distance > 440) gain *= (float)((580 - distance) / 140);
-        if (dying) gain *= 0.78f;
-        Play(dying ? "antdeath" : "antcall", gain, ant.X, ant, dying && ant.Blue ? "bluedeath" : null);
+        else m_nextAntCall = Tick + (ant.Blue ? 36 : 17);
+        Play(dying ? "antdeath" : "antcall", sourceX: ant.X, ant: ant, original: dying && ant.Blue ? "bluedeath" : null);
     }
 
     public void PlayBurst(Ant ant)
@@ -257,16 +226,31 @@ internal sealed class Factory : IGameSession
 
     public void SetKey(Key key, bool down) => KeyChange(m_keys, key, down);
     public void SetGamepadKey(Key key, bool down) => KeyChange(m_pad, key, down);
-    public void ShowTitle() => m_title = new TitleScreen(m_preferred, () => ImportRequested?.Invoke());
+    public void ShowTitle() => m_title = new TitleScreen(m_preferred, Locked ? RequestDisc : null);
 
-    /// <summary>The player chose to import the original sounds, so ask them for the disc.</summary>
-    public event Action ImportRequested;
+    /// <summary>The player hasn't provided their original disc yet, so nothing works except asking for it.</summary>
+    public bool Locked { get; private set; }
+
+    public void Lock()
+    {
+        Locked = true;
+        ShowTitle();
+        if (OriginalSounds.Outdated) m_title.Menu.Message = "NEW SOUNDS ADDED / IMPORT AGAIN";
+    }
+
+    /// <summary>The player is ready to choose their disc.</summary>
+    public event Action DiscRequested;
+
+    private void RequestDisc()
+    {
+        if (!m_importing) DiscRequested?.Invoke();
+    }
 
     /// <summary>
-    /// Import the original sounds from a disc image or folder. The menu shows the progress, but the player
-    /// can start a game in the meantime.
+    /// Import the original sounds and music from a disc image or folder, then unlock the game. The menu shows the
+    /// progress. A player who already has them can import again by dropping a disc on the menu.
     /// </summary>
-    public async void ImportSounds(string source)
+    public async void ImportDisc(string source)
     {
         if (m_importing || !OnTitle && !AutoPlaying) return;
         m_importing = true;
@@ -280,13 +264,13 @@ internal sealed class Factory : IGameSession
             });
             bool music = await Task.Run(() => SoundImporter.Import(source, OriginalSounds.ImportFolder, progress));
             UseImport();
-            Show(music ? "ORIGINAL SOUNDS AND MUSIC READY" : "ORIGINAL SOUNDS READY - NO MUSIC");
+            Show(music ? "DISC ACCEPTED" : "DISC ACCEPTED - NO MUSIC");
         }
         catch (Exception e)
         {
             // The file could be anything, so a bad one can fail in many ways.
             System.Diagnostics.Trace.TraceWarning($"Couldn't import the original sounds: {e}");
-            Show(e is IOException or UnauthorizedAccessException ? "IMPORT FAILED - CHECK THE DISC" : "NO ABUSE SOUNDS FOUND THERE");
+            Show(e is IOException or UnauthorizedAccessException ? "DISC READ FAILED" : "NOT AN ABUSE DISC");
         }
         finally
         {
@@ -311,9 +295,12 @@ internal sealed class Factory : IGameSession
         }
         finally
         {
-            FieldHum = new SoundLoop(m_audio == null ? null : Loop("field"));
-            m_ambience = AmbientSound.ForLevel();
+            FieldHum = OpenFieldHum();
         }
+        if (!Locked) return;
+        Locked = false;
+        ShowTitle();
+        m_title.Menu.Activate();
     }
 
     private void OpenMenu()
@@ -347,6 +334,11 @@ internal sealed class Factory : IGameSession
         if (source == m_keys && key is Key.LeftCtrl or Key.RightCtrl) return;
         if (!source.Add(key)) return;
         UsingGamepad = source == m_pad;
+        if (Locked)
+        {
+            m_title.Menu.KeyDown(key);
+            return;
+        }
         if (key == Key.Escape)
         {
             if (OnTitle) m_title = null;
@@ -388,9 +380,6 @@ internal sealed class Factory : IGameSession
             Paused = !Paused;
             m_audio?.SetPaused(Paused);
             FieldHum.SetPaused(Paused);
-            FanWhirr.SetPaused(Paused);
-            Breathing.SetPaused(Paused);
-            SpeedMotor.SetPaused(Paused);
             return;
         }
         if (Paused || Revival is { Rebuilding: true }) return;
@@ -511,9 +500,6 @@ internal sealed class Factory : IGameSession
         m_title = null;
         m_audio?.StopEffects();
         FieldHum.Stop();
-        FanWhirr.Stop();
-        Breathing.Stop();
-        SpeedMotor.Stop();
         m_audio?.SetPaused(false);
         if (autoPlay) Difficulty = Difficulty.Normal;
         else if (save != null) Difficulty = save.Difficulty;
@@ -535,8 +521,7 @@ internal sealed class Factory : IGameSession
         AntRandom = save?.Random ?? new Random(Seed);
         // Cosmetic rolls must not change enemy behaviour.
         m_goreRandom = new Random(Seed ^ Tick ^ 0x47a1);
-        m_soundRandom = new Random(Seed ^ Tick ^ 0x50ad);
-        m_nextAntCall = m_nextAntDeath = m_blueCallUntil = 0;
+        m_nextAntCall = m_nextAntDeath = 0;
         StationMessage = null;
         // Starting a fresh run keeps the file for F9 without automatically
         // jumping into a previous run on the first death.
@@ -681,27 +666,6 @@ internal sealed class Factory : IGameSession
             if (Death == null || !Death.SkipStep()) Step();
         }
         UpdateFieldHum(elapsed);
-        UpdateFanWhirr(elapsed);
-        Breathing.Update(elapsed, LowHealth && PlayerVisible ? 0.29f : 0, response: Ended ? 45 : 6);
-        float load = SpeedActive && Walking ? (float)(Math.Abs(m_speed) / RunSpeed) : 0;
-        float pan = (float)Math.Clamp((X - Camera) / Width, 0, 1);
-        SpeedMotor.Update(elapsed, 0.2f * load, pan, response: load > 0 ? 11 : 8, pitch: 0.53f + 0.47f * load);
-    }
-
-    private void UpdateFanWhirr(double elapsed)
-    {
-        // The fans are far enough apart to share one stream. Keep the last
-        // pitch and position while it fades out behind a wall or on transfer.
-        var mix = (Volume: 0f, FanWhirr.Pan, FanWhirr.Pitch);
-        if (m_title == null && !Won && !InTransit)
-        {
-            foreach (var fan in Foundry.Fans)
-            {
-                var sound = fan.SoundAt(this);
-                if (sound.Volume > mix.Volume) mix = sound;
-            }
-        }
-        FanWhirr.Update(elapsed, mix.Volume, mix.Pan, response: 9, pitch: mix.Pitch);
     }
 
     private void UpdateFieldHum(double elapsed)
@@ -719,7 +683,7 @@ internal sealed class Factory : IGameSession
             pan = (float)Math.Clamp((field.X - Camera) / Width, 0, 1);
         }
         float gain = 1 - (float)nearest / (reach * reach);
-        FieldHum.Update(elapsed, (OriginalSounds.Available ? 0.7f : 0.28f) * gain * gain, pan);
+        FieldHum.Update(elapsed, 0.7f * gain * gain, pan);
     }
 
     private bool Held(Key key) => m_pad.Contains(key) || (m_keys.Contains(key) && !m_codeKeys.Contains(key));
@@ -1355,9 +1319,6 @@ internal sealed class Factory : IGameSession
     public void Dispose()
     {
         FieldHum.Dispose();
-        FanWhirr.Dispose();
-        Breathing.Dispose();
-        SpeedMotor.Dispose();
         if (m_audio != null) OriginalSounds.DetachMaster();
         m_audio?.Dispose();
     }

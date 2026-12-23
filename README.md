@@ -1,31 +1,32 @@
 # ReDisAbuse
 
-**Disabuse with the original sounds and music.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** This fork adds one thing: if you own the original *Abuse* CD, you can play with its sound effects and music.
+**No disc, no game.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** In this version all the sound and music comes from the original 1996 *Abuse* CD, and it won't start until you give it yours.
 
 **[Download for Windows](https://github.com/Phroster/ReDisAbuse/releases/latest)** · Based on Disabuse 0.4
 
-## How to use it
+## How to play
 
 1. Download the ZIP, extract it and run `Disabuse.exe`. There's nothing to install. The program isn't signed, so Windows may warn you the first time.
-2. Choose **Original Sounds** on the menu.
+2. Choose **Insert Disc**.
 3. Pick the `.iso` or `.bin` image of your *Abuse* CD. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the image onto the window.
 
-The import takes a few seconds and you only do it once. The [guide](GUIDE.md#original-sounds-and-music) explains how to go back to Dean's sounds.
+It takes a few seconds and unlocks the game for good. You don't need the disc again unless a later version uses more of it.
 
 **You need your own copy of the game.** This repository and its downloads contain no original sounds or music.
 
 ## What's different from Dean's version
 
-- **Original sound effects.** Weapons, ants, robots, doors, lifts and explosions use the sounds from your disc, at the volumes the DOS game used.
+- **The game needs your disc.** Without it you get the title screen and nothing else.
+- **Only original sound effects.** Dean's sounds are gone. Weapons, ants, robots, doors, lifts and explosions use the sounds from your disc, at the volumes the DOS game used. Anything the original kept quiet, such as footsteps, is silent here too.
 - **Original music.** The title, the training course and both levels each play their own song. The disc holds MIDI scores rather than recordings, so the game plays them with the instruments that come with Windows.
 - **Missing sounds restored.** The background sounds placed around the original levels are back, along with the heartbeat when your health is low.
 - **A built-in importer.** The game reads the disc image, unpacks it and converts everything itself. The converted files stay on your computer, next to your saves.
 
-Everything else plays the same. If you don't import a disc, you get Dean's own sounds.
+The graphics, levels and controls are the same as Dean's.
 
 I've only tested this on Windows. On Mac and Linux you can [build it from source](BUILD.md). The effects should work there, but the music needs Windows.
 
-I've offered the importer to Dean as a [pull request](https://github.com/deanthecoder/Disabuse/pull/1). Dean wants to spend more time on the alpha before adding audio features, so for now it lives here.
+I've offered the importer to Dean as a [pull request](https://github.com/deanthecoder/Disabuse/pull/1), where it's an option and Dean's own sounds stay. Dean wants to spend more time on the alpha before adding audio features.
 
 ## Credits for this fork
 
@@ -34,7 +35,7 @@ I've offered the importer to Dean as a [pull request](https://github.com/deanthe
 - **Bobby Prince** created the original music and sound effects. They aren't included here.
 - **[Phroster](https://github.com/Phroster)** added the original sound and music support, with help from Claude Code.
 
-The credits for Disabuse's own artwork and sounds are in [Dean's readme below](#credits).
+The credits for Disabuse's artwork are in [Dean's readme below](#credits). The sounds credited there are in Dean's version only.
 
 ---
 

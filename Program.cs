@@ -37,7 +37,8 @@ internal sealed class Program : Application
             bool autoPlay = !levelTwo || desktop.Args?.Contains("--autoplay") == true;
             var game = new Factory(desktop.Args?.Contains("--mute") != true, fireMode: mode, autoPlay: autoPlay,
                 cheats: Cheats.From(desktop.Args ?? []), savePath: savePath, startLevel: levelTwo ? FactoryArt.LevelTwo : null);
-            if (!levelTwo) game.ShowTitle();
+            if (!OriginalSounds.Available) game.Lock();
+            else if (!levelTwo) game.ShowTitle();
             using var icon = typeof(Program).Assembly.GetManifestResourceStream("Disabuse.Assets.Disabuse.ico");
             var window = new PixelGameWindow(game, Factory.Width, Factory.Height, 2,
                 crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount)
@@ -54,7 +55,7 @@ internal sealed class Program : Application
             var hidden = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.None);
             if (window.Content is Control display) display.Cursor = hidden;
             window.Closed += (_, _) => hidden.Dispose();
-            game.ImportRequested += ChooseDisc;
+            game.DiscRequested += ChooseDisc;
             DragDrop.SetAllowDrop(window, true);
             window.AddHandler(DragDrop.DropEvent, (_, e) => Import(e.Data.GetFiles()));
 
@@ -70,7 +71,7 @@ internal sealed class Program : Application
 
             void Import(IEnumerable<IStorageItem> items)
             {
-                if (items?.FirstOrDefault()?.TryGetLocalPath() is { } path) game.ImportSounds(path);
+                if (items?.FirstOrDefault()?.TryGetLocalPath() is { } path) game.ImportDisc(path);
             }
 
             void Aim(object sender, Avalonia.Input.PointerEventArgs e)

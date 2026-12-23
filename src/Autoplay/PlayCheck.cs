@@ -15,7 +15,7 @@ internal static class PlayCheck
         CheckDifficulty();
         CheckTraining();
         CheckStrandLifetime();
-        CheckAntVoices();
+        CheckLock();
         CheckWeaponSounds();
         // Use the same ambush order for repeatable traversals and captures.
         using var game = new Factory(false, seed: 0, autoPlay: autoPlay, cheats: cheats,
@@ -36,7 +36,7 @@ internal static class PlayCheck
         bool sawStrands = false;
         int lastSquelch = -60;
         int shots = 0, firebombs = 0, fields = 0, recordingTick = 0;
-        game.SoundPlayed += (name, pan, volume, pitch) =>
+        game.SoundPlayed += name =>
         {
             if (name.StartsWith("squelch", StringComparison.Ordinal))
             {
@@ -46,8 +46,10 @@ internal static class PlayCheck
             }
             if (name is "discharge" or "grenade" or "launch" or "firebomb") shots++;
             if (name == "firebomb") firebombs++;
-            cues?.WriteLine(FormattableString.Invariant($"{recordingTick} {name} {pan} {volume} {pitch}"));
         };
+        string song = null, field = OriginalSounds.Find("field");
+        game.EffectMixed += (file, pan, volume) =>
+            cues?.WriteLine(FormattableString.Invariant($"{recordingTick} effect {pan} {volume} {file}"));
         var crt = new CrtMask(Factory.Width, Factory.Height, Factory.Width * 2, Factory.Height * 2,
             crtAtDoubleScale: true, thinScanlineCount: Factory.ScanlineCount);
         var filtered = new int[frame.Length * 4];
@@ -68,13 +70,9 @@ internal static class PlayCheck
                 if (output == null) game.CopyFrame(frame);
             }
             if (game.FieldHum.Volume > 0)
-                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} field {game.FieldHum.Pan} {game.FieldHum.Volume}"));
-            if (game.FanWhirr.Volume > 0)
-                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} fan {game.FanWhirr.Pan} {game.FanWhirr.Volume} {game.FanWhirr.Pitch}"));
-            if (game.Breathing.Volume > 0)
-                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} breath {game.Breathing.Pan} {game.Breathing.Volume}"));
-            if (game.SpeedMotor.Volume > 0)
-                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} speed {game.SpeedMotor.Pan} {game.SpeedMotor.Volume} {game.SpeedMotor.Pitch}"));
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} field {game.FieldHum.Pan} {game.FieldHum.Volume} {field}"));
+            if (game.Music is { } music && music.Path != song)
+                cues?.WriteLine(FormattableString.Invariant($"{recordingTick} music 0.5 {music.Volume} {song = music.Path}"));
             if (fields < game.Devices.Fields.Length)
                 fields = Math.Max(fields, game.Devices.Fields.Count(f => f.Active));
             // A ladder can pass through a solid tread.
@@ -183,7 +181,7 @@ internal static class PlayCheck
         using var game = new Factory(false, seed: 0);
         game.Weapons.Refill();
         var sounds = new List<string>();
-        game.SoundPlayed += (name, _, _, _) => sounds.Add(name);
+        game.SoundPlayed += sounds.Add;
         foreach (var kind in Weapons.Slots)
         {
             game.Weapons.Select(kind);
@@ -194,25 +192,32 @@ internal static class PlayCheck
             throw new InvalidOperationException("Expected a distinct firing sound for each player weapon.");
     }
 
-    private static void CheckAntVoices()
+    private static void CheckLock()
     {
-        using var game = new Factory(false, seed: 0);
-        var spawn = new MapObject(1, "HIDDEN_ANT", (int)game.X, (int)game.Y, 0, [], Health: 10);
-        var random = new Random(42);
-        var normal = new Ant(spawn, random);
-        var blue = new Ant(spawn with { Variant = 1 }, random);
-        var pitches = new List<float>();
-        game.SoundPlayed += (_, _, _, pitch) => pitches.Add(pitch);
-        game.AntCall(normal);
-        game.AntCall(blue);
-        if (pitches.Count != 2 || pitches[0] < 0.92f || pitches[1] > 0.81f)
-            throw new InvalidOperationException("Expected a distinct, deeper blue ant call.");
-        pitches.Clear();
-        for (int i = 0; i < 8; i++) game.Play("scuttle0", ant: blue);
-        if (pitches.Min() == pitches.Max() || pitches.Any(p => Math.Abs(p / blue.VoicePitch - 1) > 0.031f))
-            throw new InvalidOperationException("Ant pitch should vary slightly around its own voice.");
-        game.Play("saved");
-        if (pitches[^1] != 1) throw new InvalidOperationException("Save confirmation pitch changed.");
+        // Start in Level 2, as --level2 does, so a way past the prompt would lead straight into a game.
+        using var game = new Factory(false, seed: 0, cheats: new Cheats(true, true), startLevel: FactoryArt.LevelTwo);
+        int requests = 0, tick = game.Tick;
+        game.DiscRequested += () => requests++;
+        game.Lock();
+        // Leave it alone for longer than the title takes to start its demo.
+        for (int i = 0; i < 20 * 60; i++) game.Update(1.0 / 60);
+        foreach (var key in Enum.GetValues<Key>().Distinct().Where(key => key is not (Key.Enter or Key.Space)))
+        {
+            game.SetKey(key, true);
+            game.SetKey(key, false);
+            game.SetGamepadKey(key, true);
+            game.SetGamepadKey(key, false);
+        }
+        for (int y = 0; y < Factory.Height; y += 8) game.Pointer(Factory.Width - 20, y, true, false, true);
+        for (int i = 0; i < 10 * 60; i++) game.Update(1.0 / 60);
+        if (!game.Locked || !game.OnTitle || game.Tick != tick || requests != 0)
+            throw new InvalidOperationException("The game started without the original disc.");
+        game.SetKey(Key.Enter, true);
+        game.SetKey(Key.Enter, false);
+        game.Pointer(100, Factory.Height * 3 / 4, true, false, true);
+        if (!game.OnTitle || game.Tick != tick || requests != 2)
+            throw new InvalidOperationException("The menu should only ask for the disc.");
+        game.CopyFrame(new int[Factory.Width * Factory.Height]);
     }
 
     private static void CheckStrandLifetime()
@@ -270,11 +275,7 @@ internal static class PlayCheck
 
         game.ShowTitle();
         Wait(210);
-        int training = Factory.Width == Factory.StandardWidth ? 406 : 422, imports = 0;
-        game.ImportRequested += () => imports++;
-        game.Pointer(100, training + 32, true, false, true);
-        if (!game.OnTitle || imports != 1) throw new InvalidOperationException("Sound import click failed.");
-        game.Pointer(100, training, true, false, true);
+        game.Pointer(100, Factory.Width == Factory.StandardWidth ? 414 : 438, true, false, true);
         if (!game.Training) throw new InvalidOperationException("Training click failed.");
         game.HurtPlayer(200);
         Wait(230);

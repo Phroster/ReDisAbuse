@@ -58,7 +58,6 @@ internal sealed class Ant
     public AntRemains Remains { get; private set; }
     public CocoonMotion Pod { get; private set; }
     private bool Hanging => m_action == Action.Hanging;
-    public float VoicePitch { get; }
     public bool Blue => m_spawn.Variant == 1;
     public bool FiringFromCeiling => m_action == Action.CeilingFire;
     public bool Visible => Health > 0 && m_action != Action.Hidden;
@@ -86,10 +85,7 @@ internal sealed class Ant
         if (spawn.Kind == "ANT_CRACK")
             spawn = spawn with { Id = Map.Objects.Length + index + 1, Health = spawn.Variant == 1 ? 50 : 15 };
         m_spawn = spawn;
-        // Reuse the spawn seed without advancing either gameplay random stream.
-        int seed = random.Next();
-        VoicePitch = (Blue ? 0.68f : 0.95f) + 0.10f * (float)ParticleNoise.RandomUnit(seed);
-        m_random = new Random(seed);
+        m_random = new Random(random.Next());
         m_reaction = m_random.Next(-3, 4);
         m_rangeBias = m_random.Next(-30, 31);
         m_action = spawn.State switch { 15 => Action.Hanging, 16 => Action.Hidden, _ => Action.Waiting };

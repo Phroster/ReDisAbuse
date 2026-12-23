@@ -44,7 +44,7 @@ internal sealed class AmbientSound
     public static AmbientSound[] ForLevel()
     {
         var sounds = Map == Campaign ? One : Map == LevelTwo ? Two : null;
-        if (sounds == null || !OriginalSounds.Available) return [];
+        if (sounds == null) return [];
         return Map.Objects.Where(o => o.Kind == "AMBIENT_SOUND" && sounds.ContainsKey(o.Id))
             .Select(o => new AmbientSound(o, sounds[o.Id])).ToArray();
     }

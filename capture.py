@@ -1,4 +1,4 @@
-"""Record the live demo controller with a fixed seed, the CRT mask and stereo sound."""
+"""Record the live demo controller with a fixed seed, the CRT mask and the original sounds and music."""
 from pathlib import Path
 import argparse
 import shutil
@@ -18,10 +18,24 @@ if not ffmpeg:
     import imageio_ffmpeg
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
-def sound(name, channels=1):
-    with wave.open(str(root / "Sounds" / (name + ".wav")), "rb") as f:
-        assert (f.getframerate(), f.getnchannels(), f.getsampwidth()) == (24000, channels, 2)
-        return np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(float)
+RATE = 44100
+TICK = RATE // 60
+
+def sound(path):
+    """Return the samples from an imported file at the recording's rate, with one column per channel."""
+    with wave.open(path, "rb") as f:
+        assert f.getsampwidth() == 2
+        rate = f.getframerate()
+        samples = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").reshape(-1, f.getnchannels()) / 32768
+    if rate == RATE:
+        return samples
+    # The songs use a lower rate than the effects.
+    old = np.arange(len(samples))
+    new = np.arange(0, len(samples), rate / RATE)
+    return np.stack([np.interp(new, old, channel) for channel in samples.T], axis=1)
+
+def stereo(pan):
+    return np.sqrt([1 - pan, pan])
 
 with tempfile.TemporaryDirectory() as temp:
     video = Path(temp) / "run.mp4"
@@ -42,51 +56,48 @@ with tempfile.TemporaryDirectory() as temp:
                         str(video)], stdin=game.stdout, check=True)
         if game.wait():
             raise subprocess.CalledProcessError(game.returncode, command)
-    count = int(video.with_suffix(".mp4.frames").read_text()) * 400
-    bed = sound("factory", 2).reshape(-1, 2)
-    mix = np.resize(bed, (count, 2)) * 0.42
-    mix[:8400] *= np.linspace(0, 1, 8400)[:, None]
-    loops = {name: sound(name) for name in ("field", "breath", "speed", "fan")}
-    positions = {}
-    for cue in video.with_suffix(".mp4.cues").read_text().splitlines():
-        tick, name, pan, gain, *pitch = cue.split()
-        start = (int(tick)-1) * 400
-        if name in loops:
-            # A continuous loop with one stereo gain sample per simulation tick.
-            samples = loops[name]
-            if name not in positions or positions[name][0] != start:
-                phase, last_gain = 0, np.zeros(2)
-            else:
-                _, phase, last_gain = positions[name]
-            end = min(start + 400, count)
-            level = float(gain) * np.sqrt([1-float(pan), float(pan)])
-            n = end - start
-            if pitch:
-                # Keep fractional sample position across pitch changes and wraps.
-                step = float(pitch[0])
-                offsets = phase + np.arange(n)*step
-                idx = offsets.astype(int)
-                frac = offsets - idx
-                block = samples[idx % len(samples)]*(1-frac) + samples[(idx+1) % len(samples)]*frac
-                phase += n*step
-            else:
-                block = samples[phase:phase+n]
-                phase += n
-            mix[start:end] += block[:, None] * np.linspace(last_gain, level, n)
-            positions[name] = end, phase % len(samples), level
-            continue
-        samples = sound(name)
-        if pitch and float(pitch[0]) != 1:
-            offsets = np.arange(0, len(samples), float(pitch[0]))
-            samples = np.interp(offsets, np.arange(len(samples)), samples)
-        samples = samples[:count-start] * float(gain) * 0.8
-        mix[start:start + len(samples)] += samples[:,None] * np.sqrt([1-float(pan), float(pan)])
-    mix[-7200:] *= np.linspace(1, 0, 7200)[:,None]
-    # Soften only the loudest peaks when several voices and blasts overlap.
-    peaks = np.abs(mix) > 30000
-    mix[peaks] = np.sign(mix[peaks]) * (30000 + 2767 * np.tanh((np.abs(mix[peaks]) - 30000) / 2767))
+    count = int(video.with_suffix(".mp4.frames").read_text()) * TICK
+    mix = np.zeros((count, 2))
+    effects, songs, field = {}, [], []
+    for cue in video.with_suffix(".mp4.cues").read_text(encoding="utf-8").splitlines():
+        tick, kind, pan, gain, path = cue.split(maxsplit=4)
+        entry = (int(tick) - 1) * TICK, float(pan), float(gain), path
+        if kind == "effect":
+            effects.setdefault(path, []).append(entry)
+        else:
+            (songs if kind == "music" else field).append(entry)
+    if not songs and not effects:
+        raise SystemExit("Run the game and import your Abuse disc first.")
+    for path, plays in effects.items():
+        # As in the game, a file that plays again cuts itself off.
+        samples = sound(path)
+        for (start, pan, gain, _), end in zip(plays, [p[0] for p in plays[1:]] + [count]):
+            part = samples[:max(0, min(end, count) - start)]
+            mix[start:start + len(part)] += part * gain * 0.8 * stereo(pan)
+    fade = int(RATE * 0.35)
+    for (start, _, gain, path), end in zip(songs, [s[0] for s in songs[1:]] + [count]):
+        part = np.resize(sound(path), (end - start, 2)) * gain * stereo(0.5)
+        ramp = np.linspace(0, 1, min(fade, len(part)))[:, None]
+        part[:len(ramp)] *= ramp
+        part[len(part) - len(ramp):] *= ramp[::-1]
+        mix[start:end] += part
+    # The force fields share one loop, with a new stereo gain on each simulation tick.
+    phase, last_end, last = 0, -1, np.zeros(2)
+    for start, pan, gain, path in field:
+        if start != last_end:
+            samples, phase, last = sound(path), 0, np.zeros(2)
+        last_end = min(start + TICK, count)
+        n = last_end - start
+        level = gain * stereo(pan)
+        mix[start:last_end] += np.take(samples, range(phase, phase + n), axis=0, mode="wrap") * np.linspace(last, level, n)
+        phase, last = (phase + n) % len(samples), level
+    mix[-RATE * 3 // 10:] *= np.linspace(1, 0, RATE * 3 // 10)[:, None]
+    # The same limiter as OriginalSounds.cs.
+    mix *= 1.35
+    size = np.abs(mix)
+    mix = np.where(size > 0.65, np.copysign(0.65 + 0.35 * np.tanh((size - 0.65) / 0.35), mix), mix)
     subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(video),
-                    "-f", "s16le", "-ar", "24000", "-ac", "2", "-i", "pipe:0",
+                    "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "pipe:0",
                     "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k",
                     "-movflags", "+faststart", args.output],
-                   input=np.clip(mix, -32767, 32767).astype("<i2").tobytes(), check=True)
+                   input=(mix * 32767).astype("<i2").tobytes(), check=True)

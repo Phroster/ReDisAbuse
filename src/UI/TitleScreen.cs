@@ -21,9 +21,9 @@ internal sealed class TitleScreen
     public StartMenu Menu { get; }
     private readonly PixelSurface m_frame = new(Width, Height);
 
-    public TitleScreen(Difficulty selection, Action importSounds)
+    public TitleScreen(Difficulty selection, Action requestDisc = null)
     {
-        Menu = new StartMenu(selection, importSounds);
+        Menu = new StartMenu(selection, requestDisc);
         using var stream = typeof(TitleScreen).Assembly.GetManifestResourceStream("Disabuse.Title.png");
         using var art = SKBitmap.Decode(stream);
         using var bitmap = new SKBitmap(Width, Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
@@ -72,6 +72,8 @@ internal sealed class TitleScreen
     public bool Advance(Factory game)
     {
         m_age = (m_age + 1) % 480;
+        // Hold the disc prompt on screen instead of looping back through the reveal or starting the demo.
+        if (Menu.Locked && m_age >= MenuStart + MenuFade) Menu.Activate();
         if (GlitchPhase == -GlitchLead)
             game.Play("glitch", 0.55f, game.Camera + Width * 0.30);
         return m_age == 0 && !Menu.Active;

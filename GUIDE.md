@@ -1,22 +1,24 @@
 # Level 1 guide
 
+## Your Abuse disc
+
+The game stays locked until you give it your own *Abuse* CD, because all of its sound and music comes from there. Choose **Insert Disc** and pick an `.iso` or `.bin` image. With the CD in the drive or mounted, pick its `DISK3.DAT` file. You can also drop the image, the drive or an installed copy's folder onto the window. It takes a few seconds.
+
+The game only asks once, and the sounds stay in place when you update it. If a new version needs more from the disc, it asks again.
+
+The original songs are scores for a MIDI device rather than recordings, so the game plays them with the instruments that come with Windows. On Mac and Linux you get the effects without the music.
+
+The converted files take about 70 MB. They're in the `Original` folder next to your saves, in `Disabuse` under local application data. Delete that folder to lock the game again. To import another copy, drop it onto the menu.
+
 ## Getting started
 
-Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Choose **Start Game**, **Training** or **Original Sounds** with Up / Down or W / S. Press Enter or Space to confirm, or click the option directly. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
+Choose **Easy**, **Normal** or **Hard** with Left / Right, A / D or the on-screen arrows. Choose **Start Game** or **Training** with Up / Down or W / S. Press Enter or Space to confirm, or click the option directly. On a controller, use the D-pad or left stick and confirm with the south or north button. The menu remembers the last difficulty you started.
 
 - **Easy** halves incoming damage. A brief glint helps you spot panels you can shoot open.
 - **Normal** keeps the original balance and is the default.
 - **Hard** increases incoming damage by 50%. Ants and turrets recover about 25% faster between shots.
 
 Leave the title alone for eight seconds to watch the live demo play both levels on Normal. Choosing a difficulty stops the countdown. Click or press a gameplay key during the demo to return to the menu. Moving the mouse or scrolling the wheel leaves the demo running.
-
-## Original sounds and music
-
-If you own the *Abuse* CD, you can play with its sounds and music instead of the new ones. Choose **Original Sounds** on the menu and pick an `.iso` or `.bin` image of your disc. With the CD in the drive or mounted, pick its `DISK3.DAT` file. You can also drop the image, the drive or an installed copy's folder onto the menu. It takes a few seconds, and the sounds stay in place when you update the game.
-
-The original songs are scores for a MIDI device rather than recordings, so the game plays them with the instruments that come with Windows. On Mac and Linux you get the effects and keep the new background sound. Anything the original never had, such as footsteps and steam, also stays as it is.
-
-The converted files take about 70 MB. To go back to the new sounds, delete the `Original` folder next to your saves in `Disabuse` under local application data.
 
 ## Training
 
@@ -28,7 +30,7 @@ Training uses your chosen difficulty. Death or R restarts the course, and Esc re
 
 Head left from the starting ledge to get down into the factory. Press Down near switches and in front of teleporters and the exit. On a lift, press Down to descend and Up to ride back.
 
-Stand by a hand scanner and press **Down** or **S** to save. All three stations share one checkpoint. Listen for the two confirmation notes and look for **SAVED**. The demo leaves your save alone.
+Stand by a hand scanner and press **Down** or **S** to save. All three stations share one checkpoint. Look for **SAVED**. The demo leaves your save alone.
 
 After a death the scanner rebuilds you automatically, with 100 HP, your saved ammunition, level progress and difficulty. Older saves load on Normal. Press Enter to skip the wait. You get a second of protection once you can move again. If you haven't saved during this run, you restart at the beginning.
 
@@ -36,7 +38,7 @@ After a death the scanner rebuilds you automatically, with 100 HP, your saved am
 
 ## Health and weapons
 
-You start with 100 HP. On Normal, ant and turret shots cost 5 HP each, with half a second of protection after a hit. Each red heart restores up to 10 HP. At full health you can leave it for the return trip. At 25 HP or less, you'll hear heavy breathing inside the helmet and the occasional crackle from the suit.
+You start with 100 HP. On Normal, ant and turret shots cost 5 HP each, with half a second of protection after a hit. Each red heart restores up to 10 HP. At full health you can leave it for the return trip. Below 40 HP you'll hear your heartbeat, which speeds up as your health drops.
 
 The plasma gun fires three shots a second when empty and five with ammo. Small and large packs give you 5 and 20 rounds respectively.
 

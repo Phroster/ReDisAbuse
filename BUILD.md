@@ -28,9 +28,11 @@ Run `python capture.py run.mp4` to record both levels at 1920×1080 and 60 fps. 
 
 ## Original sounds and music
 
-Disabuse doesn't include the original effects and music, and release packages must never contain them. Players can [import them from their own disc](GUIDE.md#original-sounds-and-music). The code is in `src/Import`. It reads the disc image and its LHA archives, converts the effects and renders the General MIDI songs with the Roland instrument set that comes with Windows (`gm.dls`).
+The repository has no sounds at all, and release packages must never contain the original ones. Players [import them from their own disc](GUIDE.md#your-abuse-disc), and the game stays locked until they do. The code is in `src/Import`. It reads the disc image and its LHA archives, converts the effects and renders the General MIDI songs with the Roland instrument set that comes with Windows (`gm.dls`).
 
-The converted files go in `Disabuse/Original` under local application data, next to the saves. `capture.py` always records the new sounds.
+The converted files go in `Disabuse/Original` under local application data, next to the saves. The game unlocks when every cue in `SoundImporter.cs` has a file there. Adding a cue locks the game for existing players until they import their disc again. A sound the game asks for without a cue stays silent.
+
+`--check` runs without sound, so it doesn't need a disc. `capture.py` does, because it records the imported sounds and music.
 
 ## Release packages
 
@@ -50,4 +52,4 @@ The game builds with the assets in this repository.
 
 The build embeds `Factory.art.gz`. To regenerate it, download [abuse-lib_2.00.orig.tar.gz](https://archive.debian.org/debian/pool/main/a/abuse-lib/abuse-lib_2.00.orig.tar.gz) and run `python pack_art.py abuse-lib_2.00.orig.tar.gz`. The script checks the archive's SHA-256 and compares each art file against its pinned [abuse-game Git blob ID](https://github.com/darealshinji/abuse-game/tree/e5d094aea480918767ed91f34a73be9e344702e3/data/art) before packing selected graphics, their palettes and the first two campaign maps from the archive.
 
-Run `python make_audio.py` with NumPy to regenerate the synthesised effects. Keep `factory.wav`, `blast.wav`, `antcall.wav`, `antdeath.wav`, `discharge.wav`, `antshot.wav`, `turretshot.wav`, `grenade.wav`, `launch.wav` and `firebomb.wav` in `Sounds`. The game and recorder use the finished mix in `factory.wav`. The generator only rebuilds its dry turbine layer. The sample and shareware data credits are in the [README](README.md#credits).
+This fork removed the sounds made for Disabuse. The artwork credits are in the [README](README.md#credits).

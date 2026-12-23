@@ -99,20 +99,6 @@ internal sealed class VentilationFan(int centre, int ceiling, int phase, double 
 
     private int Frame(int tick) => (int)((phase + tick * rpm * Frames / TicksPerBladeAtOneRpm) % Frames);
 
-    public (float Volume, float Pan, float Pitch) SoundAt(Factory game)
-    {
-        double dx = m_left + Size / 2 - game.X, dy = ceiling + 16 - (game.Y - 30);
-        double gain = 1 - dx * dx / (340 * 340) - dy * dy / (260 * 260);
-        if (gain <= 0 || !game.ClearPath((int)game.X, (int)game.Y - 30, m_left + Size / 2, ceiling + 16))
-            return default;
-
-        // A gentle swell as each blade passes the grille. Pan around the
-        // listener even when the camera stops at the end of a corridor.
-        float air = 1 + 0.12f * MathF.Sin(MathF.Tau * Frame(game.Tick) / Frames);
-        float pan = Math.Clamp(0.5f + (float)dx / 500, 0.06f, 0.94f);
-        return (0.14f * (float)(gain * gain) * air, pan, 0.54f + 0.09f * (float)rpm);
-    }
-
     public float DraftAt(int x, int y, MapDevices devices)
     {
         int dx = x - centre, dy = y - ceiling;
