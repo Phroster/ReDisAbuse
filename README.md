@@ -118,7 +118,7 @@ The graphics are up to date with Disabuse as of 21 December 2026 ([`bd6963c`](ht
 
 ## Earlier versions
 
-ReDisAbuse 0.4 and 0.6 were Dean's C# game with the original sounds added. They're still under [Releases](https://github.com/Phroster/ReDisAbuse/releases), and their code is in this repository's history, but this version replaces them.
+ReDisAbuse began as Dean's C# game with the original sounds added. This version replaces it. The old code is still in this repository's history.
 
 ## Credits
 
