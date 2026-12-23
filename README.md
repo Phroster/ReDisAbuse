@@ -1,8 +1,8 @@
 # ReDisAbuse
 
-**No disc, no game.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** You get Dean's levels, graphics and effects with the sound and music of the original 1996 *Abuse*. They come from your own CD, and the game won't start until you give it one.
+**No disc, no game.** This is a fork of [Disabuse](https://github.com/deanthecoder/Disabuse) by [Dean Edis (DeanTheCoder)](https://github.com/deanthecoder), a C# remake of *Abuse*. **The game is Dean's work.** This fork replaces its sound and music with those of the original 1996 *Abuse*. They come from your own CD, and the game won't start until you give it one.
 
-Up to date with Dean's version of 21 December 2026: all three shareware levels, the new training course, twin-stick controllers and the browser version.
+Up to date with Dean's version of 21 December 2026: Levels 1 to 3, the training course, twin-stick controllers and the browser version.
 
 ## How it differs from Disabuse
 
@@ -13,29 +13,91 @@ Up to date with Dean's version of 21 December 2026: all three shareware levels, 
 | **Music** | A new factory soundscape | The original songs, from your disc |
 | **Levels, graphics, controls** | Dean's | The same |
 
-- **Every sound is original.** Dean's sounds are gone. Where the original was quiet, such as footsteps, this version is quiet too.
-- **Checked against the original scripts.** I compared each sound call in the CD's own scripts with this game. The background sounds of all three levels are back, along with the bubbling lava, the pulsing beam at the exit, the trap doors, the ants waiting on the ceiling, the sprint and the heartbeat when your health is low.
-- **The right song on each level.** The title, training and Level 1 have their own songs. Levels 2 and 3 keep the song that's playing, as in the DOS game.
-- **A built-in importer.** The game reads the disc image, unpacks it and converts everything itself. The files stay on your computer. The songs are MIDI scores, so they play with the instruments that come with Windows.
-
-Dean's enemies all fire the same kind of shot, so they share the original plasma sound. In the DOS game some of them had grenades and rockets.
-
 **This repository and its downloads contain no original sounds or music.**
+
+## What this fork changes
+
+### The original sounds
+
+All of Dean's sound files are gone. I compared the sound calls in the CD's own scripts with this game and connected the originals to the same events:
+
+| | What you hear |
+| --- | --- |
+| **Weapons** | Plasma shots, rockets, grenades, firebombs and their explosions |
+| **Ants** | Screams, landings, claw attacks, hits and deaths, with separate deaths for blue ants |
+| **Robots** | The juggernaut's heavy steps and the cleaner's motor |
+| **You** | Pain, death, coming back to life, sprinting, and a heartbeat that speeds up as your health runs out |
+| **Pickups and saving** | Ammo, health and the save station |
+| **Machinery** | Switches, doors, trap doors, lifts, springs, teleporters, force fields and lights |
+| **Surroundings** | Lava, the exit beam, crumbling blocks, explosions, falling rocks, boulders and the background sounds of Levels 1 to 3 |
+| **Menu and level report** | The original's button click and bomb timer |
+
+### Fixed since the 0.4 download
+
+These sounds were missing and are back:
+
+- **Level 3's background sounds:** the machinery, the deep rumble, the drone, the hollow cave and the distant wail.
+- **Bubbling lava** and the **pulsing beam** at the exit.
+- **Trap doors** opening and closing.
+- **Crumbling blocks**, which now have their own sound instead of an explosion.
+- **Ants waiting on the ceiling**, which now and then give themselves away.
+- **The sprint** while you're using the speed power.
+- **Coming back to life** after you die.
+- **Menu clicks** and the counters on the level report.
+
+These played wrongly and are fixed:
+
+- **The songs were one off.** Training played Level 1's song, Level 1 played another level's, and Level 2 had one of its own.
+- **Scratches made you cry out.** Small hits are now silent, as in the original.
+- **Each ant screamed only once.** Now they scream when they first see you, and again when they find you after losing you.
+- **Chain reactions made a single boom.** Now the explosions overlap as the sections go up.
+
+### The original music
+
+The title, training and Level 1 each have their own song. Levels 2 and 3 keep the one that's playing, as in the DOS game. The songs are MIDI scores, so they play with the instruments that come with Windows.
+
+### The original mix
+
+- Sounds fade with distance as they did in the original, and play at their recorded pitch.
+- The effects keep the crunch of an old sound card, and the whole mix is as loud and punchy as the DOS game without its harsh clipping.
+- **Quiet where the original was quiet.** Your footsteps, the ants' footsteps, the fans and the speed pickup make no sound, because they never did.
+
+### The disc importer
+
+The game reads the disc image, unpacks the original archives and converts everything itself, so you don't need any other tools. The files stay on your computer. If an import fails, the sounds you already have are left alone.
+
+### What still isn't like the original
+
+- Dean's enemies all fire the same kind of shot, so they share the plasma sound. In the DOS game some of them had other weapons.
+- The original's logo and intro text had sounds too, but this game has no such screens.
+- Dean's levels end at Level 3, so the songs and sounds of the later levels aren't used.
 
 ## How to play
 
 1. Start the game and choose **Insert Disc**.
 2. Pick the `.iso` or `.bin` image of your *Abuse* CD. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the image onto the window.
 
-It takes a few seconds, and you only do it once. If a later version needs more from the disc, it asks again.
+It takes a few seconds, and you only do it once. If a later version needs more from the disc, it asks again. If you've used the 0.4 download, it will ask you this time.
 
-**Get it.** The version described here is in the source code for now. [Build it](BUILD.md) with the .NET 8 SDK. The [latest Windows download](https://github.com/Phroster/ReDisAbuse/releases/latest) is older. It's based on Disabuse 0.4 and has two levels.
+### Get it
 
-**In a browser.** You can also [build the browser version](BUILD.md#play-in-a-browser). It asks for your disc image in the same way, and nothing leaves your computer. A web page can't use Windows' instruments by itself, so drop `gm.dls` from `Windows\System32\drivers` onto the game if you want the music.
+Everything above is in the source code for now. The [latest Windows download](https://github.com/Phroster/ReDisAbuse/releases/latest) is still the older 0.4, which has two levels and none of the fixes listed here. To run the current version, install Git and the .NET 8 SDK, then:
+
+```sh
+git clone --recurse-submodules https://github.com/Phroster/ReDisAbuse.git
+cd ReDisAbuse
+dotnet run -c Release
+```
+
+[BUILD.md](BUILD.md) has the other options.
+
+### In a browser
+
+You can also [build the browser version](BUILD.md#play-in-a-browser). It asks for your disc image in the same way, and nothing leaves your computer. A web page can't use Windows' instruments by itself, so drop `gm.dls` from `Windows\System32\drivers` onto the game if you want the music.
+
+### Mac and Linux
 
 I've only tested this on Windows. The effects should work on Mac and Linux, but the desktop version needs Windows for the music.
-
-I've offered the importer to Dean as a [pull request](https://github.com/deanthecoder/Disabuse/pull/1), where it's an option and Dean's own sounds stay. Dean wants to spend more time on the alpha before adding audio features.
 
 ## Credits for this fork
 
@@ -43,6 +105,8 @@ I've offered the importer to Dean as a [pull request](https://github.com/deanthe
 - **Crack dot Com** made the original *Abuse*.
 - **Bobby Prince** created the original music and sound effects. They aren't included here.
 - **[Phroster](https://github.com/Phroster)** added the original sound and music support, with help from Claude Code.
+
+I've offered the importer to Dean as a [pull request](https://github.com/deanthecoder/Disabuse/pull/1), where it's an option and Dean's own sounds stay. Dean wants to spend more time on the alpha before adding audio features.
 
 The credits for Disabuse's artwork are in [Dean's readme below](#credits). The sounds credited there are in Dean's version only.
 

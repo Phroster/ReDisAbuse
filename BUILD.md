@@ -3,8 +3,8 @@
 Use the .NET 8 SDK and clone the two submodules with the game.
 
 ```sh
-git clone --recurse-submodules https://github.com/DeanTheCoder/Disabuse.git
-cd Disabuse
+git clone --recurse-submodules https://github.com/Phroster/ReDisAbuse.git
+cd ReDisAbuse
 dotnet run -c Release
 ```
 
