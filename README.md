@@ -32,7 +32,7 @@ All of Dean's sound files are gone. I compared the sound calls in the CD's own s
 | **Surroundings** | Lava, the exit beam, crumbling blocks, explosions, falling rocks, boulders and the background sounds of Levels 1 to 3 |
 | **Menu and level report** | The original's button click and bomb timer |
 
-### Fixed since the 0.4 download
+### Fixed since the 0.4 release
 
 These sounds were missing and are back:
 
@@ -76,11 +76,13 @@ The game reads the disc image, unpacks the original archives and converts everyt
 1. Start the game and choose **Insert Disc**.
 2. Pick the `.iso` or `.bin` image of your *Abuse* CD. If the CD is in the drive or mounted, pick `DISK3.DAT` on it. You can also drop the image onto the window.
 
-It takes a few seconds, and you only do it once. If a later version needs more from the disc, it asks again. If you've used the 0.4 download, it will ask you this time.
+It takes a few seconds, and you only do it once. If a later version needs more from the disc, it asks again. If you've used version 0.4, it will ask you this time.
 
 ### Get it
 
-Everything above is in the source code for now. The [latest Windows download](https://github.com/Phroster/ReDisAbuse/releases/latest) is still the older 0.4, which has two levels and none of the fixes listed here. To run the current version, install Git and the .NET 8 SDK, then:
+**[Download the latest version for Windows](https://github.com/Phroster/ReDisAbuse/releases/latest)**, extract the ZIP and run `Disabuse.exe`. You don't need to install anything. Windows may warn you the first time, because the program isn't signed.
+
+To build it yourself, install Git and the .NET 8 SDK, then:
 
 ```sh
 git clone --recurse-submodules https://github.com/Phroster/ReDisAbuse.git
