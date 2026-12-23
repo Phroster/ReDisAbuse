@@ -116,6 +116,8 @@ I've only tested this on Windows. The code has paths for Mac and Linux, but nobo
 
 The graphics are up to date with Disabuse as of 21 December 2026 ([`bd6963c`](https://github.com/deanthecoder/Disabuse/commit/bd6963c5800394f55a894d7ba588c7aa904b7b68)). When Dean improves them, the changes are ported to `src/modern`. Each file there names the C# file it follows.
 
+The version number follows Dean's too: ReDisAbuse 0.6 has the graphics of Disabuse 0.6.
+
 ## Earlier versions
 
 ReDisAbuse began as Dean's C# game with the original sounds added. This version replaces it. The old code is still in this repository's history.

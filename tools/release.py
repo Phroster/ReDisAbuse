@@ -47,7 +47,8 @@ def packages():
     used = {node["id"] for node in data["resolve"]["nodes"]}
     found = [p for p in data["packages"] if p["id"] in used]
     version = next(p["version"] for p in found if p["name"] == "redisabuse")
-    return version, sorted((p for p in found if p["name"] != "redisabuse"), key=lambda p: p["name"])
+    # Cargo wants three numbers. The releases have two, like those of Disabuse.
+    return version.removesuffix(".0"), sorted((p for p in found if p["name"] != "redisabuse"), key=lambda p: p["name"])
 
 
 def licences(found):
@@ -75,7 +76,7 @@ def main():
         sys.exit(f"The program contains the user name {name}")
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    out = dist / f"ReDisAbuse-{version}-win-x64.zip"
+    out = dist / f"ReDisAbuse-{version}-win-x64-portable.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         z.writestr("ReDisAbuse/ReDisAbuse.exe", program)
         z.writestr("ReDisAbuse/README.txt", GUIDE.format(version=version).replace("\n", "\r\n"))
